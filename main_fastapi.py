@@ -168,11 +168,11 @@ async def apollo_scraper(request: ApolloRequest):
 @app.get("/")
 async def root():
     return {
-        "message": "Company Data Scraper API",
+        "message": "Company Data Scraper ",
         "version": "1.0.0",
         "endpoints": {
-            "google_linkedin_scraper": "/api/google-linkedin-scraper",
-            "comprehensive_linkedin_scraper": "/api/comprehensive-linkedin-scraper", 
+            "google_linkedin_scraper": "/api/URL_scraper",
+            "comprehensive_linkedin_scraper": "/api/linkedin_scraper", 
             "apollo_scraper": "/api/apollo-scraper"
         }
     }
