@@ -11,17 +11,6 @@ from dotenv import load_dotenv
 # Load .env variables
 load_dotenv()
 
-app = FastAPI(title="Apollo Company Research", version="1.0.0")
-
-# Enable CORS
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
-
 # ---------------------- Pydantic Models ---------------------- #
 
 class CompanyResearch(BaseModel):
@@ -44,7 +33,6 @@ class CompanyResearch(BaseModel):
 
 # Address and email extraction prompt for documentation or future use
 
-
 async def research_company(company_name: str) -> CompanyResearch:
     try:
         apolo_agent = ApoloResearcherAgent()
@@ -59,56 +47,3 @@ COMPANY_NAME_REGEX = re.compile(r'^[a-zA-Z0-9.-]+(\.[a-zA-Z]{2,})?$')
 
 def is_valid_company_name(name: str) -> bool:
     return bool(COMPANY_NAME_REGEX.match(name))
-
-# ---------------------- API Endpoint ---------------------- #
-
-@app.api_route("/api/research-company", methods=["GET", "POST"])
-async def research_company_endpoint(request: Request, company_name: Optional[str] = Query(None)):
-    if request.method == "GET":
-        if not company_name:
-            return {"error": "company_name is required as a query parameter"}
-        names = [name.strip() for name in company_name.split(",") if name.strip()]
-        for name in names:
-            if not is_valid_company_name(name):
-                return {"error": f"Invalid company name: {name}"}
-        if len(names) > 1:
-            results = await asyncio.gather(*(research_company(name) for name in names))
-            return {"results": [r.dict() for r in results]}
-        else:
-            result = await research_company(names[0])
-            return result.dict()
-
-    elif request.method == "POST":
-        data = await request.json()
-        if "company_names" in data and isinstance(data["company_names"], list):
-            names = data["company_names"]
-            for name in names:
-                if not is_valid_company_name(name):
-                    return {"error": f"Invalid company name: {name}"}
-            results = await asyncio.gather(*(research_company(name) for name in names))
-            return {"results": [r.dict() for r in results]}
-
-        company_name = data.get("company_name")
-        if not company_name:
-            return {"error": "company_name is required in the JSON body"}
-        if not is_valid_company_name(company_name):
-            return {"error": f"Invalid company name: {company_name}"}
-        result = await research_company(company_name)
-        return result.dict()
-
-@app.post("/api/apolo-research-company")
-async def apolo_research_company_endpoint(request: Request):
-    data = await request.json()
-    company_name = data.get("company_name")
-    prompt = data.get("prompt")
-    if not company_name or not prompt:
-        return {"error": "Both 'company_name' and 'prompt' are required in the JSON body."}
-    apolo_agent = ApoloResearcherAgent()
-    result = await apolo_agent.fetch_company_data(company_name, prompt)
-    return result
-
-# ---------------------- Run Server ---------------------- #
-
-if __name__ == "__main__":
-    import uvicorn
-    uvicorn.run(app, host="0.0.0.0", port=8000)
