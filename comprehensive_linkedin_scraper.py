@@ -142,23 +142,16 @@ def extract_company_data(driver, url):
     data = {
         "name": "",
         "description": "",
-        "tagline": "",
         "company_size": "",
         "industry": "",
-        "headquarters": "",
+        "address": "",
         "founded": "",
         "type": "",
-        "specialties": "",
-        "followers": "",
         "website": "",
         "phone": "",
         "email": "",
         "linkedin_url": url,
         "about": "",
-        "services": [],
-        "employees_on_linkedin": "",
-        "recent_posts": [],
-        "highlights": [],
         "extracted_details": {}
     }
     
@@ -185,21 +178,43 @@ def extract_company_data(driver, url):
         
         # COMPREHENSIVE DATA EXTRACTION
         
-        # 1. Extract followers with multiple patterns
-        followers_patterns = [
-            r'(\d{1,3}(?:,\d{3})*\s*followers?)',
-            r'(\d{1,3}(?:,\d{3})*\s*people?\s*following?)',
-            r'(\d{1,3}(?:,\d{3})*\s*connections?)',
-            r'(\d+[,\d]*\s*people?\s*work\s*here)',
-            r'(\d+[,\d]*\s*employees?\s*on\s*linkedin)'
+        # 1. Extract address information (locations and headquarters)
+        address_patterns = [
+            r'address[:\s]*([^.\n]+)',
+            r'location[:\s]*([^.\n]+)',
+            r'office[:\s]*([^.\n]+)',
+            r'based[:\s]*in\s*([^.\n]+)',
+            r'located[:\s]*in\s*([^.\n]+)',
+            r'registered[:\s]*at\s*([^.\n]+)',
+            r'incorporated[:\s]*in\s*([^.\n]+)',
+            r'founded[:\s]*in\s*([^.\n]+)',
+            r'established[:\s]*in\s*([^.\n]+)',
+            r'([A-Za-z\s]+,\s*[A-Za-z\s]+,\s*[A-Za-z\s]+)',
+            r'([A-Za-z\s]+,\s*[A-Za-z\s]+)',
+            r'(\d+\s+[A-Za-z\s]+,\s*[A-Za-z\s]+,\s*[A-Za-z\s]+)',
+            r'([A-Za-z\s]+\s+(?:Street|Avenue|Boulevard|Drive|Road|Lane|Way|Plaza|Square|Circle|Court|Terrace|Heights|Park|Center|Tower|Building|Suite|Floor|Room|Apartment|Unit),\s*[A-Za-z\s]+,\s*[A-Za-z\s]+)'
         ]
         
-        for pattern in followers_patterns:
-            followers_match = re.search(pattern, body_text, re.IGNORECASE)
-            if followers_match:
-                data["followers"] = followers_match.group(1)
-                print(f"Followers: {data['followers']}")
-                break
+        address_parts = []
+        for pattern in address_patterns:
+            address_match = re.search(pattern, body_text, re.IGNORECASE)
+            if address_match:
+                potential_address = address_match.group(1).strip()
+                if len(potential_address) > 5 and len(potential_address) < 150:
+                    # Check if it's a valid address
+                    location_indicators = ['street', 'avenue', 'boulevard', 'drive', 'road', 'lane', 'way', 'plaza', 'square', 'circle', 'court', 'terrace', 'heights', 'park', 'center', 'tower', 'building', 'suite', 'floor', 'room', 'apartment', 'unit', 'box', 'airport', 'station', 'terminal', 'university', 'college', 'campus', 'institute', 'mall', 'shopping', 'hotel', 'resort', 'conference', 'convention', 'government', 'city hall', 'courthouse', 'post office', 'hospital', 'medical', 'clinic', 'health', 'financial', 'business', 'downtown', 'industrial', 'manufacturing', 'warehouse', 'residential', 'neighborhood', 'community', 'subdivision']
+                    has_location_indicator = any(indicator in potential_address.lower() for indicator in location_indicators)
+                    has_comma = ',' in potential_address
+                    has_numbers = bool(re.search(r'\d', potential_address))
+                    
+                    if has_location_indicator or has_comma or has_numbers:
+                        cleaned_address = clean_text(potential_address)
+                        if cleaned_address and cleaned_address not in address_parts:
+                            address_parts.append(cleaned_address)
+        
+        if address_parts:
+            data["address"] = " | ".join(address_parts)
+            print(f"Address: {data['address']}")
         
         # 2. Simple location extraction from page content
         try:
@@ -294,21 +309,26 @@ def extract_company_data(driver, url):
                 data["description"] = clean_text(combined_description)
                 print(f"Description (combined): {data['description'][:200]}...")
         
-        # 4. Company size extraction
+        # 4. Company size extraction (employees format)
         size_patterns = [
-            r'(\d+[,\d]*\s*employees?)',
-            r'(\d+[,\d]*\s*people?)',
-            r'company size[:\s]*(\d+[,\d]*\s*employees?)',
-            r'size[:\s]*(\d+[,\d]*\s*employees?)',
-            r'(\d+[,\d]*\s*employees?\s*on\s*linkedin)',
-            r'(\d+[,\d]*\s*people?\s*work\s*here)',
-            r'(\d+[,\d]*\s*-\s*\d+[,\d]*\s*employees?)'
+            r'(\d+[,\d]*)\s*employees?',
+            r'(\d+[,\d]*)\s*people?\s*work\s*here',
+            r'(\d+[,\d]*)\s*employees?\s*on\s*linkedin',
+            r'company size[:\s]*(\d+[,\d]*)\s*employees?',
+            r'size[:\s]*(\d+[,\d]*)\s*employees?',
+            r'(\d+[,\d]*\s*-\s*\d+[,\d]*)\s*employees?',
+            r'(\d+[,\d]*)\s*people?'
         ]
         
         for pattern in size_patterns:
             size_match = re.search(pattern, body_text, re.IGNORECASE)
             if size_match and not data["company_size"]:
-                data["company_size"] = size_match.group(1)
+                size_value = size_match.group(1)
+                # Format as "X employees" or "X-Y employees"
+                if "employees" not in size_value.lower():
+                    data["company_size"] = f"{size_value} employees"
+                else:
+                    data["company_size"] = size_value
                 print(f"Company Size: {data['company_size']}")
                 break
         
@@ -388,20 +408,35 @@ def extract_company_data(driver, url):
                 print(f"Email: {data['email']}")
                 break
         
-        # 10. Specialties extraction
-        specialties_patterns = [
-            r'specialties[:\s]*(.+)',
-            r'specialties[:\s]*([^.\n]+)',
-            r'focus[:\s]*(.+)',
-            r'expertise[:\s]*(.+)'
+        # 10. Additional address extraction from various sources
+        additional_address_patterns = [
+            r'headquarters[:\s]*([^.\n]+)',
+            r'main office[:\s]*([^.\n]+)',
+            r'corporate office[:\s]*([^.\n]+)',
+            r'business address[:\s]*([^.\n]+)',
+            r'contact address[:\s]*([^.\n]+)',
+            r'registered address[:\s]*([^.\n]+)',
+            r'legal address[:\s]*([^.\n]+)',
+            r'physical address[:\s]*([^.\n]+)',
+            r'street address[:\s]*([^.\n]+)',
+            r'postal address[:\s]*([^.\n]+)',
+            r'mailing address[:\s]*([^.\n]+)'
         ]
         
-        for pattern in specialties_patterns:
-            specialties_match = re.search(pattern, body_text, re.IGNORECASE)
-            if specialties_match and not data["specialties"]:
-                data["specialties"] = specialties_match.group(1).strip()
-                print(f"Specialties: {data['specialties']}")
-                break
+        for pattern in additional_address_patterns:
+            address_match = re.search(pattern, body_text, re.IGNORECASE)
+            if address_match:
+                potential_address = address_match.group(1).strip()
+                if len(potential_address) > 5 and len(potential_address) < 150:
+                    cleaned_address = clean_text(potential_address)
+                    if cleaned_address and cleaned_address not in address_parts:
+                        address_parts.append(cleaned_address)
+                        if not data["address"]:
+                            data["address"] = cleaned_address
+                        else:
+                            data["address"] = data["address"] + " | " + cleaned_address
+                        print(f"Additional Address: {cleaned_address}")
+                        break
         
         # 11. Improved annual revenue extraction
         revenue_patterns = [
@@ -470,14 +505,17 @@ def extract_company_data(driver, url):
             "p[class*='description']",
             "div[class*='description']"
         ],
-        "followers": [
+        "address": [
             ".org-top-card-summary-info-list__info-item",
-            ".org-top-card-summary__followers-count",
-            "[class*='followers']",
-            "[class*='info-item']",
-            "[data-test-id='org-top-card-summary__followers-count']",
-            ".org-top-card-summary__followers",
-            ".org-top-card-summary__info-list"
+            ".org-top-card-summary__location",
+            "[class*='location']",
+            "[class*='headquarters']",
+            "[class*='address']",
+            ".org-about-us-module__company-details",
+            ".org-page-details__definition-text",
+            "[data-test-id*='location']",
+            "[data-test-id*='headquarters']",
+            "[data-test-id*='address']"
         ]
     }
     
@@ -485,14 +523,16 @@ def extract_company_data(driver, url):
     for field, selector_list in comprehensive_selectors.items():
         for selector in selector_list:
             try:
-                if field == "followers":
+                if field == "address":
                     elements = driver.find_elements(By.CSS_SELECTOR, selector)
                     for element in elements:
                         text = element.text.strip()
-                        if any(keyword in text.lower() for keyword in ["follower", "people", "connection", "employee"]) and not data["followers"]:
-                            data["followers"] = text
-                            print(f"Followers (selector): {data['followers']}")
-                            break
+                        if any(keyword in text.lower() for keyword in ["location", "headquarters", "address", "office", "street", "avenue", "road", "drive", "lane", "way", "plaza", "square", "circle", "court", "building", "suite", "floor", "room", "apartment", "unit"]) and not data["address"]:
+                            cleaned_text = clean_text(text)
+                            if cleaned_text and len(cleaned_text) > 5:
+                                data["address"] = cleaned_text
+                                print(f"Address (selector): {data['address']}")
+                                break
                 else:
                     if field == "description":
                         # For description, find the longest meaningful text
@@ -568,12 +608,10 @@ def extract_company_data(driver, url):
                                                 data["industry"] = value
                                             elif "size" in key or "employees" in key:
                                                 data["company_size"] = value
-                                            elif "headquarters" in key or "location" in key or "address" in key or "office" in key:
-                                                data["headquarters"] = value
+                                            elif "headquarters" in key or "address" in key or "location" in key or "office" in key:
+                                                data["address"] = value
                                             elif "founded" in key:
                                                 data["founded"] = value
-                                            elif "specialties" in key:
-                                                data["specialties"] = value
                                             elif "website" in key:
                                                 data["website"] = value
                                             elif "phone" in key:
@@ -619,12 +657,16 @@ def extract_company_data(driver, url):
                                         has_numbers = bool(re.search(r'\d', potential_location))
                                         
                                         if has_location_indicator or has_comma or has_numbers:
-                                            if not data["headquarters"]:
-                                                data["headquarters"] = potential_location
-                                                print(f"Headquarters (about): {data['headquarters']}")
-                                            else:
-                                                # Add as additional location info
-                                                data["extracted_details"]["additional_location"] = potential_location
+                                            cleaned_location = clean_text(potential_location)
+                                            if cleaned_location:
+                                                if not data["address"]:
+                                                    data["address"] = cleaned_location
+                                                    print(f"Address (about): {data['address']}")
+                                                else:
+                                                    # Add to address if it's different
+                                                    if cleaned_location not in data["address"]:
+                                                        data["address"] = data["address"] + " | " + cleaned_location
+                                                        print(f"Additional Address (about): {cleaned_location}")
                                             break
                             break
             except NoSuchElementException:
@@ -744,36 +786,26 @@ def extract_company_data(driver, url):
                 if isinstance(sub_value, str):
                     data[key][sub_key] = clean_text(sub_value)
     
-    # ENHANCED DESCRIPTION EXTRACTION - Combine multiple sources for comprehensive description
+    # ENHANCED DESCRIPTION EXTRACTION - Combine company info, about, specialties, and founded
     if not data["description"] or len(data["description"]) < 100:
-        # Try to build a comprehensive description from multiple sources
+        # Build comprehensive description with company info, about, specialties, and founded
         description_parts = []
         
-        # Add about section if available
-        if data["about"] and len(data["about"]) > 50:
-            description_parts.append(data["about"][:500])
-        
-        # Add mission if available
-        if data.get("mission") and len(data["mission"]) > 30:
-            description_parts.append(f"Mission: {data['mission']}")
-        
-        # Add specialties if available
-        if data["specialties"] and len(data["specialties"]) > 20:
-            description_parts.append(f"Specialties: {data['specialties']}")
-        
-        # Add industry and size information
+        # Add company info section
         company_info = []
         if data["industry"]:
             company_info.append(f"Industry: {data['industry']}")
         if data["company_size"]:
             company_info.append(f"Company Size: {data['company_size']}")
-        if data["headquarters"]:
-            company_info.append(f"Headquarters: {data['headquarters']}")
         if data["founded"]:
             company_info.append(f"Founded: {data['founded']}")
         
         if company_info:
-            description_parts.append(" | ".join(company_info))
+            description_parts.append("Company Info: " + " | ".join(company_info))
+        
+        # Add about section to description
+        if data["about"] and len(data["about"]) > 50:
+            description_parts.append(data["about"][:500])
         
         # Combine all parts into a comprehensive description
         if description_parts:
@@ -799,9 +831,8 @@ def extract_company_data(driver, url):
 
     # Only keep extra/unclassified details in extracted_details (not main fields)
     main_fields = [
-        "name", "description", "tagline", "company_size", "industry", "headquarters", "founded",
-        "type", "specialties", "followers", "website", "phone", "email", "linkedin_url", "about",
-        "services", "employees_on_linkedin", "recent_posts", "highlights", "annual_revenue"
+        "name", "description", "company_size", "industry", "address", "founded",
+        "type", "website", "phone", "email", "linkedin_url", "about", "annual_revenue"
     ]
     # Add all main fields to extracted_details for completeness, but do not overwrite extra details
     for key in main_fields:
@@ -859,13 +890,11 @@ def main():
             # Print summary
             print(f"Company: {data.get('name', '')}")
             print(f"Description: {data.get('description', '')}")
-            print(f"Headquarters: {data.get('headquarters', '')}")
-            print(f"Followers: {data.get('followers', '')}")
+            print(f"Address: {data.get('address', '')}")
             print(f"Industry: {data.get('industry', '')}")
             print(f"Company Size: {data.get('company_size', '')}")
             print(f"Founded: {data.get('founded', '')}")
             print(f"Type: {data.get('type', '')}")
-            print(f"Specialties: {data.get('specialties', '')}")
             print(f"Website: {data.get('website', '')}")
             print(f"Phone: {data.get('phone', '')}")
             print(f"Email: {data.get('email', '')}")
@@ -897,15 +926,13 @@ def main():
             print(f"\nData Summary:")
             print(f"- Company Name: {data.get('name', 'N/A')}")
             print(f"- Description: {data.get('description', 'N/A')}")
-            print(f"- Headquarters: {data.get('headquarters', 'N/A')}")
+            print(f"- Address: {data.get('address', 'N/A')}")
             print(f"- Industry: {data.get('industry', 'N/A')}")
             print(f"- Company Size: {data.get('company_size', 'N/A')}")
             print(f"- Founded: {data.get('founded', 'N/A')}")
             print(f"- Website: {data.get('website', 'N/A')}")
             print(f"- Phone: {data.get('phone', 'N/A')}")
             print(f"- Email: {data.get('email', 'N/A')}")
-            print(f"- Followers: {data.get('followers', 'N/A')}")
-            print(f"- Specialties: {data.get('specialties', 'N/A')}")
             print(f"- About: {data.get('about', 'N/A')[:200]}...")
             print(f"- Annual Revenue: {data.get('annual_revenue', 'N/A')}")
             
