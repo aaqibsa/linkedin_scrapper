@@ -18,7 +18,7 @@ from main_apolo_only import research_company
 load_dotenv()
 
 app = FastAPI(
-    title="Company Data Scraper API",
+    title="Company Data Scraper",
     description="A comprehensive API for scraping company data from LinkedIn and Apollo",
     version="1.0.0"
 )
