@@ -1,139 +1,157 @@
-# LinkedIn Company Data Scraper
+# Company Data Scraper
 
-This tool extracts comprehensive company information from LinkedIn company pages using user input.
+## Overview
+
+Company Data Scraper is a comprehensive toolset and API for extracting structured company information from LinkedIn and Apollo.io. It provides both command-line utilities and a FastAPI-based web API for automating the discovery and extraction of company data, including company profiles, contact details, employee counts, revenue, and more.
+
+The project is designed for researchers, sales teams, and data professionals who need to gather reliable company information at scale.
+
+---
 
 ## Features
 
-- 🔍 **User Input**: Prompts for LinkedIn company URL
-- 📊 **Comprehensive Data Extraction**: Extracts all available company information
-- 💾 **JSON Export**: Saves data to JSON files
-- 🔄 **Multiple Companies**: Option to extract data from multiple companies
-- ✅ **Error Handling**: Robust error handling and validation
+- Google LinkedIn Scraper: Finds LinkedIn company URLs using the Google Custom Search API.
+- Comprehensive LinkedIn Scraper: Extracts all available company information from LinkedIn company pages using Selenium.
+- Apollo Scraper: Extracts structured company profiles from Apollo.io, following strict data extraction rules for accuracy.
+- REST API: Exposes all scraping functionality via a FastAPI web server.
+- Command-Line Utilities: Each scraper can also be run as a standalone script.
 
-## Extracted Data
+---
 
-The scraper extracts the following information:
-
-- 🏢 **Company Name**
-- 📝 **Description/Tagline**
-- 📍 **Headquarters/Location**
-- 👥 **Followers Count**
-- 🏭 **Industry**
-- 👥 **Company Size**
-- 📅 **Founded Year**
-- 🏢 **Company Type**
-- 🎯 **Specialties**
-- 🌐 **Website**
-- 📞 **Phone**
-- 📧 **Email**
-- ℹ️ **About Section**
-- 🔗 **LinkedIn URL**
-
-## How to Use
-
-### Method 1: Interactive Mode (Recommended)
-
-```bash
-python simple_linkedin_scraper.py
-```
-
-The script will:
-1. Prompt you to enter a LinkedIn company URL
-2. Validate the URL format
-3. Extract all available data
-4. Display a summary
-5. Save data to a JSON file
-6. Ask if you want to extract data from another company
-
-### Method 2: Command Line Argument
-
-```bash
-python linkedin_scraper.py "https://www.linkedin.com/company/microsoft"
-```
-
-### Method 3: Original Script
-
-```bash
-python sel.py
-```
-
-## Example Usage
+## Directory Structure
 
 ```
-🔍 LinkedIn Company Data Scraper
-==================================================
-This tool extracts all available company information from LinkedIn
-==================================================
-
-📝 Enter LinkedIn company URL: https://www.linkedin.com/company/microsoft
-
-🎯 Target URL: https://www.linkedin.com/company/microsoft
-⏳ Starting data extraction...
-🔍 Loading LinkedIn page: https://www.linkedin.com/company/microsoft
-✅ Company name: Microsoft
-📄 Page loaded successfully. Body text length: 366 characters
-👥 Followers: 25,975,744 followers
-
-==================================================
-📊 EXTRACTED DATA SUMMARY
-==================================================
-🏢 Company: Microsoft
-📝 Description: Top Content
-📍 Headquarters: 
-👥 Followers: 25,975,744 followers
-🏭 Industry: 
-👥 Company Size: 
-📅 Founded: 
-🏢 Type: 
-🎯 Specialties: 
-🌐 Website: 
-📞 Phone: 
-📧 Email: 
-
-💾 Data saved to: linkedin_data_microsoft.json
-📁 File size: 464 bytes
-
-🤔 Do you want to extract data from another company? (y/n): n
-
-✅ Scraping completed!
+agents/
+  apolo_researcher.py      # Apollo.io company profile extraction agent
+comprehensive_linkedin_scraper.py  # LinkedIn company data scraper (Selenium)
+google_linkedin_scraper.py         # Finds LinkedIn URLs via Google Custom Search
+main_apolo_only.py         # Standalone Apollo scraper logic
+main_fastapi.py            # FastAPI server exposing all scrapers as API endpoints
+requirements.txt           # Python dependencies
 ```
 
-## Requirements
+---
 
-Install the required packages:
+## Installation
 
-```bash
-pip install selenium webdriver-manager
+
+. Install dependencies:
+   ```
+   pip install -r requirements.txt
+   ```
+
+. Set up environment variables:
+
+   Create a `.env` file in the project root with the following variables:
+   ```
+   GOOGLE_API_KEY=your_google_api_key
+   GOOGLE_CSE_ID=your_google_cse_id
+   ```
+
+   For Apollo.io scraping, ensure you have any required credentials or cookies set up as needed by your implementation.
+
+---
+
+## Usage
+
+### 1. FastAPI Web Server
+
+Start the API server:
+```
+uvicorn main_fastapi:app --reload
 ```
 
-## Files
+The API will be available at `http://localhost:8000/`.
 
-- `simple_linkedin_scraper.py` - Interactive scraper with user input (Recommended)
-- `linkedin_scraper.py` - Command-line scraper
-- `sel.py` - Original scraper
+#### API Endpoints
 
-## Output Files
+- POST `/api/URL_scraper`  
+  Find LinkedIn company URLs using Google Custom Search.  
+  Request Body:  
+  ```json
+  { "domain": "example.com" }
+  ```
+  Response:  
+  ```json
+  { "success": true, "urls": ["https://linkedin.com/company/example"] }
+  ```
 
-Data is saved to JSON files with the naming pattern:
-`linkedin_data_[company_name].json`
+- POST `/api/linkedin_scraper`  
+  Extract company data from LinkedIn URLs.  
+  Request Body:  
+  ```json
+  { "Linkedin_urls": ["https://linkedin.com/company/example"] }
+  ```
+  Response:  
+  ```json
+  { "success": true, "data": { ...company info... } }
+  ```
 
-Example: `linkedin_data_microsoft.json`
+- POST `/api/apollo-scraper`  
+  Extract company data from Apollo.io by domain.  
+  Request Body:  
+  ```json
+  { "company_domain": "example.com" }
+  ```
+  Response:  
+  ```json
+  { "success": true, "data": { ...company info... } }
+  ```
+
+---
+
+### 2. Command-Line Utilities
+
+- Google LinkedIn Scraper:
+  ```
+  python google_linkedin_scraper.py
+  ```
+  Enter the company domain when prompted.
+
+- Comprehensive LinkedIn Scraper:
+  ```
+  python comprehensive_linkedin_scraper.py
+  ```
+  Enter the LinkedIn company URL when prompted.
+
+- Apollo Scraper:
+  ```
+  python main_apolo_only.py
+  ```
+  Enter the company name when prompted.
+
+---
+
+## Data Extraction Rules
+
+The Apollo scraper follows strict rules for extracting and formatting company data, including:
+- Only visible, verifiable data is returned.
+- Email is constructed from the primary domain.
+- Employee counts, revenue, and other fields are never estimated or generated.
+- All address components are combined and formatted.
+- "N/A" is returned for any missing or unverifiable data.
+
+---
+
+## Dependencies
+
+See `requirements.txt` for the full list. Key dependencies include:
+- fastapi
+- uvicorn
+- pydantic
+- python-dotenv
+- requests
+- selenium
+- webdriver-manager
+- httpx
+- crewai
+- python-multipart
+
+---
 
 ## Notes
 
-- The scraper runs in headless mode (no browser window)
-- It includes anti-detection measures for LinkedIn
-- Data extraction depends on what's publicly available on the LinkedIn page
-- Some fields may be empty if the information is not publicly visible
-- The tool respects LinkedIn's terms of service by only accessing publicly available data
+- For LinkedIn scraping, Chrome and ChromeDriver are required.
+- Google Custom Search API requires an API key and a custom search engine ID.
+- Apollo.io scraping may require authentication or cookies, depending on your implementation.
 
-## Troubleshooting
-
-1. **Chrome Driver Issues**: The script automatically downloads the correct Chrome driver
-2. **Network Issues**: Ensure stable internet connection
-3. **LinkedIn Changes**: The scraper uses multiple selectors to handle LinkedIn's frequent UI changes
-4. **Rate Limiting**: Add delays between requests if scraping multiple companies
-
-## Legal Notice
-
-This tool is for educational purposes only. Please respect LinkedIn's terms of service and robots.txt file. Only scrape publicly available data and use responsibly. 
