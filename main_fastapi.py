@@ -53,8 +53,8 @@ class LinkedInURLsResponse(BaseModel):
     error: Optional[str] = None
 
 # Endpoint 1: Google LinkedIn Scraper
-@app.post("/api/URL_scraper", response_model=LinkedInURLsResponse)
-async def URLS_scraper(request: CompanyDomainRequest):
+@app.post("/api/fetch_linkedin_urls", response_model=LinkedInURLsResponse)
+async def fetch_linkedin_urls(request: CompanyDomainRequest):
     """
     Find LinkedIn company URLs using Google Custom Search API
     """
@@ -84,7 +84,7 @@ async def URLS_scraper(request: CompanyDomainRequest):
 @app.post("/api/linkedin_scraper", response_model=CompanyDataResponse)
 async def linkedin_scraper(request: LinkedInURLRequest):
     """
-    Extract comprehensive company data from LinkedIn URLs
+    Extract comprehensive company data from LinkedIn URL
     """
     try:
         results = []
@@ -140,8 +140,8 @@ async def linkedin_scraper(request: LinkedInURLRequest):
         raise HTTPException(status_code=500, detail=f"Error in comprehensive LinkedIn scraper: {str(e)}")
 
 # Endpoint 3: Apollo Scraper
-@app.post("/api/apollo-scraper", response_model=CompanyDataResponse)
-async def apollo_scraper(request: ApolloRequest):
+@app.post("/api/apollo-search", response_model=CompanyDataResponse)
+async def get_company_data_using_apollo(request: ApolloRequest):
     """
     Extract company data using Apollo API
     """
@@ -168,13 +168,8 @@ async def apollo_scraper(request: ApolloRequest):
 @app.get("/")
 async def root():
     return {
-        "message": "Company Data Scraper ",
-        "version": "1.0.0",
-        "endpoints": {
-            "google_linkedin_scraper": "/api/URL_scraper",
-            "comprehensive_linkedin_scraper": "/api/linkedin_scraper", 
-            "apollo_scraper": "/api/apollo-scraper"
-        }
+        "message": "Company Data Searcher ",
+        "version": "1.0.0"
     }
 
 if __name__ == "__main__":
