@@ -69,6 +69,9 @@ def extract_english_content(text_list):
 
 def setup_driver():
     """Setup Chrome driver with comprehensive settings"""
+    import os
+    import platform
+    
     options = Options()
     options.add_argument("--headless")
     options.add_argument("--disable-gpu")
@@ -82,7 +85,40 @@ def setup_driver():
     options.add_experimental_option("excludeSwitches", ["enable-automation"])
     options.add_experimental_option('useAutomationExtension', False)
     
-    driver = webdriver.Chrome(service=Service(ChromeDriverManager().install()), options=options)
+    # Windows-specific fixes
+    if platform.system() == "Windows":
+        options.add_argument("--disable-extensions")
+        options.add_argument("--disable-plugins")
+        options.add_argument("--disable-images")
+        options.add_argument("--disable-javascript")
+        options.add_argument("--disable-default-apps")
+        options.add_argument("--disable-sync")
+        options.add_argument("--disable-translate")
+        options.add_argument("--disable-background-timer-throttling")
+        options.add_argument("--disable-backgrounding-occluded-windows")
+        options.add_argument("--disable-renderer-backgrounding")
+        options.add_argument("--disable-features=TranslateUI")
+        options.add_argument("--disable-ipc-flooding-protection")
+    
+    try:
+        # Try with webdriver-manager first
+        driver = webdriver.Chrome(service=Service(ChromeDriverManager().install()), options=options)
+    except Exception as e:
+        print(f"WebDriver Manager failed: {e}")
+        try:
+            # Fallback: try without webdriver-manager
+            driver = webdriver.Chrome(options=options)
+        except Exception as e2:
+            print(f"Direct Chrome driver failed: {e2}")
+            # Last resort: try with Edge
+            try:
+                from selenium.webdriver.edge.service import Service as EdgeService
+                from webdriver_manager.microsoft import EdgeChromiumDriverManager
+                driver = webdriver.Edge(service=EdgeService(EdgeChromiumDriverManager().install()), options=options)
+            except Exception as e3:
+                print(f"Edge driver also failed: {e3}")
+                raise Exception("All webdriver options failed")
+    
     driver.execute_script("Object.defineProperty(navigator, 'webdriver', {get: () => undefined})")
     return driver
 
