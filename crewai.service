@@ -1,0 +1,26 @@
+[Unit]
+Description=CrewAI Data Enricher
+After=network.target
+
+[Service]
+User=www-data
+WorkingDirectory=/root/app/CrewAI-Lead-Qualifier
+ExecStart=/root/app/CrewAI-Lead-Qualifier/.venv/bin/uvicorn \
+          main_fastapi:app \
+          --host 0.0.0.0 \
+          --port 8080 \
+          --workers 4 \
+          --proxy-headers
+Environment="PATH=/root/app/CrewAI-Lead-Qualifier/.venv/bin"
+EnvironmentFile=/root/app/CrewAI-Lead-Qualifier/.env
+Restart=always
+RestartSec=5
+
+# Security hardening
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=read-only
+
+[Install]
+WantedBy=multi-user.target
