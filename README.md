@@ -46,6 +46,7 @@ requirements.txt          # Python dependencies
    ```
    GOOGLE_API_KEY=your_google_api_key
    GOOGLE_CSE_ID=your_google_cse_id
+   OPENAI_API_KEY=.......
    ```
 
    For Apollo.io scraping, ensure you have any required credentials or cookies set up as needed by your implementation.
