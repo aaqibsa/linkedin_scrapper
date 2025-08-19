@@ -58,7 +58,7 @@ requirements.txt          # Python dependencies
 
 Start the API server:
 ```
-uvicorn main_fastapi:app --reload
+python main.py
 ```
 
 The API will be available at `http://localhost:8000/`.
