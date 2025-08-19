@@ -1,2 +1,8 @@
 .env
 __pycache__
+<<<<<<< HEAD
+=======
+.venv
+final_report.md
+.DS_Store
+>>>>>>> de364bcd109364a70270246fc5612cd2318e1894
