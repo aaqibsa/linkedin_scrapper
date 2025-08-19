@@ -109,9 +109,9 @@ The API will be available at `http://localhost:8000/`.
   ```
   Enter the company domain when prompted.
 
-- Comprehensive LinkedIn Scraper:
+- LinkedIn Scraper:
   ```
-  python comprehensive_linkedin_scraper.py
+  python comprehensive_linkedin_mainn.py
   ```
   Enter the LinkedIn company URL when prompted.
 
