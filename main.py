@@ -1,0 +1,154 @@
+from fastapi import FastAPI, HTTPException, Query
+from fastapi.middleware.cors import CORSMiddleware
+from pydantic import BaseModel,HttpUrl
+from typing import Optional, List, Dict, Any
+import asyncio
+import json
+import os
+import sys
+from dotenv import load_dotenv
+from datetime import datetime
+import uvicorn
+
+# Import existing modules
+from google_linkedin_scraper import GoogleResearcherAgent
+from linkedin_mainn import scrape_company_details
+from agents.apolo_researcher import ApoloResearcherAgent
+from main_apolo_only import research_company
+
+# Load environment variables
+load_dotenv()
+
+app = FastAPI(
+    title="Company Data Scraper",
+    description="A comprehensive API for scraping company data from LinkedIn and Apollo",
+    version="1.0.0"
+)
+
+# Enable CORS
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+# Pydantic Models
+class CompanyDomainRequest(BaseModel):
+    domain: str
+
+
+class ApolloRequest(BaseModel):
+    company_domain: str
+
+class CompanyDataResponse(BaseModel):
+    success: bool
+    data: Optional[Dict[str, Any]] = None
+    error: Optional[str] = None
+
+class LinkedInURLsResponse(BaseModel):
+    success: bool
+    urls: Optional[List[str]] = None
+    error: Optional[str] = None
+
+class CompanyRequest(BaseModel):
+    linkedin_url: HttpUrl
+
+class Employee(BaseModel):
+    name: Optional[str] = None
+    title: Optional[str] = None
+    profile_url: Optional[str] = None
+
+class CompanyDetails(BaseModel):
+    name: Optional[str] = None
+    description: Optional[str] = None
+    followers: Optional[int] = None
+    associated_members: Optional[int] = None
+    about_us: Optional[str] = None
+    employees: Optional[List[Employee]] = None
+    specialties: Optional[List[str]] = None
+    website: Optional[str] = None
+    industry: Optional[str] = None
+    company_size: Optional[str] = None
+    headquarters: Optional[str] = None
+    founded: Optional[str] = None
+    locations: Optional[List[str]] = None
+    unique_countries_count:Optional[int]=None
+    scraped_at: Optional[datetime] = None
+
+# Endpoint 1: Google LinkedIn Scraper
+@app.post("/api/fetch_linkedin_urls", response_model=LinkedInURLsResponse)
+async def fetch_linkedin_urls(request: CompanyDomainRequest):
+    """
+    Find LinkedIn company URLs using Google Custom Search API
+    """
+    try:
+        # Initialize Google researcher agent
+        agent = GoogleResearcherAgent()
+        
+        # Search for LinkedIn links
+        links = agent.search_linkedin_links(request.domain)
+        
+        if links:
+            return LinkedInURLsResponse(
+                success=True,
+                urls=links
+            )
+        else:
+            return LinkedInURLsResponse(
+                success=True,
+                urls=[],
+                error="No LinkedIn company links found for the given domain"
+            )
+            
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Error in Google LinkedIn scraper: {str(e)}")
+
+# Endpoint 2:  LinkedIn Scraper
+@app.post("/scrape-company", response_model=CompanyDetails)
+async def scrape_company(request: CompanyRequest):
+    """Scrape company details from LinkedIn URL"""
+    try:
+        company_details = await scrape_company_details(str(request.linkedin_url))
+        return company_details
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+# Endpoint 3: Apollo Scraper
+@app.post("/api/apollo-search", response_model=CompanyDataResponse)
+async def get_company_data_using_apollo(request: ApolloRequest):
+    """
+    Extract company data using Apollo API
+    """
+    try:
+        # Use the existing research_company function
+        result = await research_company(request.company_domain)
+        
+        if result.status == "completed":
+            return CompanyDataResponse(
+                success=True,
+                data=result.dict()
+            )
+        else:
+            return CompanyDataResponse(
+                success=False,
+                error=f"Failed to research company: {result.status}"
+            )
+            
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Error in Apollo scraper: {str(e)}")
+
+
+# Root endpoint
+@app.get("/")
+async def root():
+    return {
+        "message": "Company Data Searcher ",
+        "version": "1.0.0"
+    }
+
+if __name__ == "__main__":
+    import uvicorn
+    uvicorn.run(app, host="0.0.0.0", port=8000) 

@@ -11,7 +11,7 @@ The project is designed for researchers, sales teams, and data professionals who
 ## Features
 
 - Google LinkedIn Scraper: Finds LinkedIn company URLs using the Google Custom Search API.
-- Comprehensive LinkedIn Scraper: Extracts all available company information from LinkedIn company pages using Selenium.
+-  LinkedIn Scraper: Extracts all available company information from LinkedIn company pages using Playwright.
 - Apollo Scraper: Extracts structured company profiles from Apollo.io, following strict data extraction rules for accuracy.
 - REST API: Exposes all scraping functionality via a FastAPI web server.
 - Command-Line Utilities: Each scraper can also be run as a standalone script.
@@ -23,11 +23,11 @@ The project is designed for researchers, sales teams, and data professionals who
 ```
 agents/
   apolo_researcher.py      # Apollo.io company profile extraction agent
-comprehensive_linkedin_scraper.py  # LinkedIn company data scraper (Selenium)
-google_linkedin_scraper.py         # Finds LinkedIn URLs via Google Custom Search
-main_apolo_only.py         # Standalone Apollo scraper logic
-main_fastapi.py            # FastAPI server exposing all scrapers as API endpoints
-requirements.txt           # Python dependencies
+google_linkedin_scraper.py # Finds LinkedIn URLs via Google Custom Search
+linkedin_mainn.py         # LinkedIn company data scraper (Playwright)
+main_apolo_only.py        # Standalone Apollo scraper logic
+main.py                   # FastAPI server exposing all scrapers as API endpoints
+requirements.txt          # Python dependencies
 ```
 
 ---
@@ -136,16 +136,15 @@ The Apollo scraper follows strict rules for extracting and formatting company da
 ## Dependencies
 
 See `requirements.txt` for the full list. Key dependencies include:
-- fastapi
-- uvicorn
-- pydantic
-- python-dotenv
-- requests
-- selenium
-- webdriver-manager
-- httpx
-- crewai
-- python-multipart
+-fastapi==0.116.1
+uvicorn==0.35.0
+pydantic==2.11.7
+python-dotenv==1.1.1
+requests==2.32.4
+httpx==0.28.1
+crewai==0.157.0
+python-multipart==0.0.20
+playwright==1.54.0
 
 ---
 
