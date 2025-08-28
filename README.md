@@ -46,6 +46,7 @@ requirements.txt          # Python dependencies
    ```
    GOOGLE_API_KEY=your_google_api_key
    GOOGLE_CSE_ID=your_google_cse_id
+   OPENAI_API_KEY=.......
    ```
 
    For Apollo.io scraping, ensure you have any required credentials or cookies set up as needed by your implementation.
@@ -58,7 +59,7 @@ requirements.txt          # Python dependencies
 
 Start the API server:
 ```
-uvicorn main_fastapi:app --reload
+python main.py
 ```
 
 The API will be available at `http://localhost:8000/`.
@@ -108,9 +109,9 @@ The API will be available at `http://localhost:8000/`.
   ```
   Enter the company domain when prompted.
 
-- Comprehensive LinkedIn Scraper:
+- LinkedIn Scraper:
   ```
-  python comprehensive_linkedin_scraper.py
+  python comprehensive_linkedin_mainn.py
   ```
   Enter the LinkedIn company URL when prompted.
 
