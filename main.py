@@ -6,13 +6,36 @@ import asyncio
 import json
 import os
 import sys
+from fastapi import FastAPI, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
+from pydantic import BaseModel, HttpUrl
+from typing import Optional, List
+from linkedin_mainn import (
+    # Core scraping functions
+    scrape_company_details,
+    scrape_address_only,
+    classify_company_industry,
+    
+    # Data models
+    CompanyDetails,
+    AddressDetails,
+    Employee,
+    CompanyRequest,
+    AddressRequest,
+    IndustryClassificationRequest,
+    IndustryClassificationResponse
+)
+
+
 from dotenv import load_dotenv
 from datetime import datetime
 import uvicorn
 
+
+
 # Import existing modules
 from google_linkedin_scraper import GoogleResearcherAgent
-from linkedin_mainn import scrape_company_details
+
 from agents.apolo_researcher import ApoloResearcherAgent
 from main_apolo_only import research_company
 
@@ -55,6 +78,19 @@ class LinkedInURLsResponse(BaseModel):
 class CompanyRequest(BaseModel):
     linkedin_url: HttpUrl
 
+
+class AddressRequest(BaseModel):
+    linkedin_url: HttpUrl
+
+class IndustryClassificationRequest(BaseModel):
+    description: str
+    about_us: Optional[str] = None
+    specialties: Optional[List[str]] = None
+
+# Response Models
+class IndustryClassificationResponse(BaseModel):
+    industry: str
+    confidence: str
 class Employee(BaseModel):
     name: Optional[str] = None
     title: Optional[str] = None
@@ -70,12 +106,21 @@ class CompanyDetails(BaseModel):
     specialties: Optional[List[str]] = None
     website: Optional[str] = None
     industry: Optional[str] = None
+    industry_type: Optional[str] = None
     company_size: Optional[str] = None
     headquarters: Optional[str] = None
     founded: Optional[str] = None
     locations: Optional[List[str]] = None
-    unique_countries_count:Optional[int]=None
+    unique_countries_count: Optional[int] = None
+    address: Optional[AddressDetails] = None
     scraped_at: Optional[datetime] = None
+
+class AddressDetails(BaseModel):
+    full_address: Optional[str] = None
+    street: Optional[str] = None
+    city: Optional[str] = None
+    state: Optional[str] = None
+    country: Optional[str] = None
 
 # Endpoint 1: Google LinkedIn Scraper
 @app.post("/api/fetch_linkedin_urls", response_model=LinkedInURLsResponse)
@@ -113,8 +158,7 @@ async def scrape_company(request: CompanyRequest):
         company_details = await scrape_company_details(str(request.linkedin_url))
         return company_details
     except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
-
+        raise HTTPException(status_code=500, detail=f"Error scraping company details: {str(e)}")
 
 # Endpoint 3: Apollo Scraper
 @app.post("/api/apollo-search", response_model=CompanyDataResponse)
