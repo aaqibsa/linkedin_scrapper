@@ -1,16 +1,58 @@
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, HttpUrl
-from typing import Optional, List, Dict, Dict
-import asyncio
+from typing import Optional, List, Dict
 import re
 from playwright.async_api import async_playwright
 import json
-import re
-from typing import List, Optional
 from datetime import datetime
 import os
-from typing import Optional
+import builtins as _builtins
+
+# Enable quiet mode by default; set DEBUG_SCRAPER=1 to see debug logs
+DEBUG = os.getenv('DEBUG_SCRAPER', '0') == '1'
+
+def print(*args, **kwargs):  # type: ignore[override]
+    if DEBUG:
+        _builtins.print(*args, **kwargs)
+
+
+async def apply_network_optimizations(context):
+    """Block non-essential resources to speed up page loads."""
+    try:
+        # Reduce default timeouts to fail fast on missing elements
+        context.set_default_timeout(20000)
+
+        async def route_handler(route):
+            try:
+                request = route.request
+                resource_type = request.resource_type
+                url = request.url
+
+                # Block heavy or non-essential assets
+                if resource_type in {"image", "media", "font", "stylesheet"}:
+                    return await route.abort()
+
+                # Block common analytics/ads/tracking
+                block_hosts = [
+                    'doubleclick.net', 'googletagmanager.com', 'google-analytics.com',
+                    'facebook.net', 'adsystem.com', 'adservice.google.com',
+                    'snap.licdn.com', 'bat.bing.com'
+                ]
+                if any(host in url for host in block_hosts):
+                    return await route.abort()
+
+                return await route.continue_()
+            except Exception:
+                # If anything goes wrong, allow the request to proceed
+                try:
+                    return await route.continue_()
+                except Exception:
+                    return
+
+        await context.route("**/*", route_handler)
+    except Exception:
+        pass
 
 app = FastAPI(title="LinkedIn Company Scraper API", version="1.0.0")
 
@@ -3847,94 +3889,6 @@ def get_enhanced_city_mappings():
         'auckland': 'New Zealand', 'wellington': 'New Zealand'
     }
     
-    # State/Province to country mappings
-    state_to_country = {
-        # US states
-        'california': 'United States', 'new york': 'United States', 'texas': 'United States',
-        'florida': 'United States', 'illinois': 'United States', 'pennsylvania': 'United States',
-        'ohio': 'United States', 'georgia': 'United States', 'north carolina': 'United States',
-        'michigan': 'United States', 'new jersey': 'United States', 'virginia': 'United States',
-        'washington': 'United States', 'arizona': 'United States', 'massachusetts': 'United States',
-        'tennessee': 'United States', 'indiana': 'United States', 'missouri': 'United States',
-        'maryland': 'United States', 'wisconsin': 'United States', 'colorado': 'United States',
-        'minnesota': 'United States', 'south carolina': 'United States', 'alabama': 'United States',
-        'louisiana': 'United States', 'kentucky': 'United States', 'oregon': 'United States',
-        'oklahoma': 'United States', 'connecticut': 'United States', 'iowa': 'United States',
-        
-        # Canadian provinces
-        'ontario': 'Canada', 'quebec': 'Canada', 'british columbia': 'Canada',
-        'alberta': 'Canada', 'manitoba': 'Canada', 'saskatchewan': 'Canada',
-        'nova scotia': 'Canada', 'new brunswick': 'Canada', 'newfoundland': 'Canada',
-        'prince edward island': 'Canada', 'northwest territories': 'Canada',
-        'yukon': 'Canada', 'nunavut': 'Canada',
-        
-        # Chinese provinces
-        'guangdong': 'China', 'beijing': 'China', 'shanghai': 'China',
-        'jiangsu': 'China', 'zhejiang': 'China', 'shandong': 'China',
-        'henan': 'China', 'sichuan': 'China', 'hebei': 'China',
-        'hubei': 'China', 'hunan': 'China', 'anhui': 'China',
-        
-        # Australian states
-        'new south wales': 'Australia', 'victoria': 'Australia', 'queensland': 'Australia',
-        'western australia': 'Australia', 'south australia': 'Australia',
-        'tasmania': 'Australia', 'northern territory': 'Australia',
-        'australian capital territory': 'Australia',
-        
-        # UK regions
-        'england': 'United Kingdom', 'scotland': 'United Kingdom',
-        'wales': 'United Kingdom', 'northern ireland': 'United Kingdom'
-    }
-    
-    # Extract unique countries
-    unique_countries = set()
-    
-    for location in cleaned_locations:
-        location_lower = location.lower()
-        country_found = False
-        
-        # Direct country name detection
-        countries = [
-            'united states', 'united kingdom', 'canada', 'australia', 'germany',
-            'france', 'italy', 'spain', 'netherlands', 'switzerland', 'austria',
-            'belgium', 'sweden', 'norway', 'denmark', 'finland', 'ireland',
-            'portugal', 'greece', 'poland', 'czech republic', 'hungary',
-            'slovakia', 'slovenia', 'croatia', 'bulgaria', 'romania',
-            'estonia', 'latvia', 'lithuania', 'japan', 'south korea',
-            'china', 'india', 'singapore', 'malaysia', 'thailand',
-            'philippines', 'indonesia', 'vietnam', 'taiwan', 'hong kong',
-            'new zealand', 'south africa', 'brazil', 'mexico', 'argentina',
-            'chile', 'colombia', 'peru', 'russia', 'turkey', 'israel',
-            'egypt', 'morocco', 'nigeria', 'kenya', 'ghana', 'ethiopia'
-        ]
-        
-        for country in countries:
-            if country in location_lower:
-                unique_countries.add(country.title())
-                country_found = True
-                break
-        
-        if not country_found:
-            # Try to infer from city
-            for city, country in city_to_country.items():
-                if city in location_lower:
-                    unique_countries.add(country)
-                    country_found = True
-                    break
-        
-        if not country_found:
-            # Try to infer from state/province
-            for state, country in state_to_country.items():
-                if state in location_lower:
-                    unique_countries.add(country)
-                    country_found = True
-                    break
-        
-        # If still no country found, assume it's a unique location
-        if not country_found:
-            # Consider it as a separate country entry
-            unique_countries.add(location.split(',')[-1].strip())
-    
-    return len(unique_countries)
 
 class CompanyRequest(BaseModel):
     linkedin_url: HttpUrl
@@ -3973,6 +3927,8 @@ async def scrape_company_details(url: str) -> CompanyDetails:
             viewport={'width': 1920, 'height': 1080},
             user_agent='Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36'
         )
+        # Apply network optimizations early
+        await apply_network_optimizations(context)
         
         try:
             page = await context.new_page()
@@ -4901,203 +4857,6 @@ async def scrape_company_details(url: str) -> CompanyDetails:
             
         except Exception as e:
             raise HTTPException(status_code=500, detail=f"Error scraping company: {str(e)}")
-        finally:
-            await browser.close()
-
-async def scrape_address_only(url: str) -> Optional[AddressDetails]:
-    """Scrape only the address details from a LinkedIn company page"""
-    async with async_playwright() as p:
-        browser = await p.chromium.launch(headless=True)
-        context = await browser.new_context(
-            viewport={'width': 1920, 'height': 1080},
-            user_agent='Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36'
-        )
-        
-        try:
-            page = await context.new_page()
-            await page.goto(url, wait_until='networkidle', timeout=300000)
-            await page.wait_for_timeout(5000)
-
-            print(f"=== Address-Only Extraction Debug for {url} ===")
-            
-            # Debug page content and get potential address
-            debug_found_address = await debug_page_content_for_address(page)
-            if debug_found_address:
-                address_text = debug_found_address
-                print(f"✓ Using address found by debug function: {debug_found_address}")
-            else:
-                print("✗ Debug function did not find detailed address")
-
-            # Click on "About" tab if available
-            about_tab = await page.query_selector('a[href*="/about/"]')
-            if about_tab:
-                await about_tab.click()
-                await page.wait_for_timeout(10000)
-                print("✓ Clicked About tab")
-            else:
-                print("✗ No About tab found")
-
-            address_text = None
-
-            # First try to get detailed street-level address using the new specialized extractor
-            if not address_text:
-                try:
-                    detailed_street = await extract_detailed_street_address(page)
-                    if detailed_street:
-                        address_text = detailed_street
-                        print(f"✓ Found detailed street address: {detailed_street}")
-                    else:
-                        print("✗ No detailed street address found")
-                except Exception as e:
-                    print(f"✗ Error with detailed street extractor: {e}")
-
-            # Second try: get detailed address from enhanced extractor
-            if not address_text:
-                try:
-                    detailed = await extract_detailed_address_text(page)
-                    if detailed:
-                        address_text = detailed
-                        print(f"✓ Found detailed address: {detailed}")
-                    else:
-                        print("✗ No detailed address found")
-                except Exception as e:
-                    print(f"✗ Error with detailed address extractor: {e}")
-
-            # Third try: contact info sections
-            if not address_text:
-                contact_selectors = [
-                    '[data-test-id="about-us__contact-info"]',
-                    '.org-about-us-company-module__contact',
-                    '.org-about-company-module__contact',
-                    '.org-location-card',
-                    '.org-top-card-primary-content__contact-info'
-                ]
-
-                for selector in contact_selectors:
-                    try:
-                        elem = await page.query_selector(selector)
-                        if elem:
-                            text = await elem.inner_text()
-                            if text and any(word in text.lower() for word in ['address', 'location', 'street', 'suite', 'floor']):
-                                address_text = clean_field_text(text)
-                                print(f"✓ Found address from contact info: {address_text}")
-                                break
-                    except Exception:
-                        continue
-
-            # Fourth try: headquarters section
-            if not address_text:
-                hq_selectors = [
-                    '[data-test-id="about-us_headquarters"]',
-                    '.org-about-us-company-module_headquarters',
-                    '.org-about-us-company-module__headquarters',
-                    '.org-about-us-company-module__headquarters-text',
-                    '[data-test-id="about-us__headquarters"]',
-                    '.org-about-company-module__headquarters'
-                ]
-                
-                for selector in hq_selectors:
-                    try:
-                        elem = await page.query_selector(selector)
-                        if elem:
-                            text = await elem.inner_text()
-                            if text and text.strip():
-                                headquarters = clean_field_text(text)
-                                if headquarters:
-                                    address_text = headquarters
-                                    print(f"✓ Found address from headquarters: {address_text}")
-                                    break
-                    except Exception:
-                        continue
-
-            # Fifth try: location sections
-            if not address_text:
-                location_selectors = [
-                    '[data-test-id="about-us__locations"]',
-                    '.org-about-us-company-module__locations',
-                    '.org-about-us-company-module__location',
-                    '.org-about-us-company-module__location-text',
-                    '.org-about-us-company-module__location-item'
-                ]
-                
-                for selector in location_selectors:
-                    try:
-                        location_elem = await page.query_selector(selector)
-                        if location_elem:
-                            text = await location_elem.inner_text()
-                            if text and text.strip():
-                                location_text = clean_field_text(text)
-                                if location_text:
-                                    address_text = location_text
-                                    print(f"✓ Found address from locations: {address_text}")
-                                    break
-                    except Exception:
-                        continue
-
-            # Sixth try: general page search
-            if not address_text:
-                try:
-                    # Look for any text that might contain an address
-                    page_content = await page.inner_text('body')
-                    lines = page_content.split('\n')
-                    
-                    print("Searching page content for address patterns...")
-                    
-                    for line in lines:
-                        line = line.strip()
-                        # Skip common labels
-                        if line.lower() in ['locations', 'primary', 'secondary', 'headquarters']:
-                            continue
-                            
-                        if len(line) > 20:
-                            # Specific pattern for business park addresses like "#504 Shenzhen University-town Business park"
-                            if ('#' in line and 'business park' in line.lower() and 
-                                any(road_type in line.lower() for road_type in ['road', 'street', 'avenue'])):
-                                print(f"✓ Found business park address: {line}")
-                                address_text = clean_field_text(line)
-                                break
-                            
-                            # General address pattern
-                            elif any(keyword in line.lower() for keyword in [
-                                'business park', 'office park', 'technology park',
-                                'suite', 'floor', 'building', 'street', 'road', 'avenue'
-                            ]):
-                                # Additional validation - must contain district or detailed info
-                                if any(detail in line.lower() for detail in ['district', 'zone', 'area', '#', 'suite']):
-                                    # Validate it's not just a city/country
-                                    if not re.match(r'^[A-Za-z\s,]+\d{5,6}\s*,?\s*[A-Z]{2,}$', line):
-                                        print(f"✓ Found detailed address: {line}")
-                                        address_text = clean_field_text(line)
-                                        break
-                except Exception as e:
-                    print(f"Error in general search: {e}")
-
-            # Process the found address
-            if address_text:
-                print(f"Processing address text: {address_text}")
-                processed = process_address_details(address_text)
-                if processed:
-                    print(f"✓ Successfully processed address: {processed}")
-                    return processed
-                else:
-                    print("✗ Failed to process address with OpenAI")
-                    # Fallback: return basic address structure
-                    return AddressDetails(
-                        full_address=address_text,
-                        street=address_text,
-                        city=None,
-                        state=None,
-                        country=None
-                    )
-            else:
-                print("✗ No address text found at all")
-            
-            print("=== End Address-Only Debug ===")
-            return None
-
-        except Exception as e:
-            print(f"Error scraping address: {str(e)}")
-            return None
         finally:
             await browser.close()
 

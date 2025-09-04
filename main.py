@@ -1,11 +1,7 @@
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel,HttpUrl
 from typing import Optional, List, Dict, Any
-import asyncio
-import json
-import os
-import sys
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, HttpUrl
@@ -13,17 +9,12 @@ from typing import Optional, List
 from linkedin_mainn import (
     # Core scraping functions
     scrape_company_details,
-    scrape_address_only,
-    classify_company_industry,
     
     # Data models
     CompanyDetails,
     AddressDetails,
     Employee,
     CompanyRequest,
-    AddressRequest,
-    IndustryClassificationRequest,
-    IndustryClassificationResponse
 )
 
 
@@ -36,7 +27,6 @@ import uvicorn
 # Import existing modules
 from google_linkedin_scraper import GoogleResearcherAgent
 
-from agents.apolo_researcher import ApoloResearcherAgent
 from main_apolo_only import research_company
 
 # Load environment variables
