@@ -552,7 +552,6 @@ class AddressDetails(BaseModel):
     street: Optional[str] = None
     city: Optional[str] = None
     state: Optional[str] = None
-    mapped_state: Optional[str] = None # New field for the mapped state name
     country: Optional[str] = None
 
 # Helper to clean and validate location data
@@ -860,6 +859,7 @@ def process_address_details(text: str) -> Optional[AddressDetails]:
                 street=None,
                 city=country_name,
                 state=None,
+                mapped_state=None, # New field for the mapped state name
                 country=country_name
             )
     

@@ -7,7 +7,6 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, HttpUrl
 from typing import Optional, List
 import os
-import builtins as _builtins
 from utils import map_location_to_known_state
 from known_states import KNOWN_STATES
 from utils import map_location_to_known_city
