@@ -18,6 +18,9 @@ except ImportError:
         phone: Optional[List[str]] = None
         country: Optional[str] = None
         email: Optional[str] = None
+        street: Optional[str]=None
+        city : Optional[str]=None
+        state: Optional[str]=None
         country_operation: Optional[int] = None
         revenue: Optional[float] = None
         employees: Optional[str] = None
@@ -89,7 +92,10 @@ class ApoloResearcherAgent:
                 company_name=apolo_data.get('name') or company_name,
                 description=apolo_data.get('short_description') or apolo_data.get('description'),
                 address=address,
+                locations=apolo_data.get('locations'),
+                city=apolo_data.get('city'),
                 state=apolo_data.get('state'),
+                street=apolo_data.get('street_address'),
                 postal_code=apolo_data.get('postal_code'),
                 phone=phones,
                 email=email,
