@@ -3922,7 +3922,24 @@ class CompanyDetails(BaseModel):
 
 async def scrape_company_details(url: str) -> CompanyDetails:
     async with async_playwright() as p:
-        browser = await p.chromium.launch(headless=True)
+        browser = await p.chromium.launch(
+            headless=True,
+            args=[
+                '--disable-dev-shm-usage',
+                '--no-sandbox',
+                '--disable-gpu',
+                '--disable-background-networking',
+                '--disable-background-timer-throttling',
+                '--disable-client-side-phishing-detection',
+                '--disable-default-apps',
+                '--disable-hang-monitor',
+                '--disable-popup-blocking',
+                '--disable-prompt-on-repost',
+                '--metrics-recording-only',
+                '--no-first-run',
+                '--safebrowsing-disable-auto-update'
+            ]
+        )
         context = await browser.new_context(
             viewport={'width': 1920, 'height': 1080},
             user_agent='Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36'
@@ -3932,8 +3949,11 @@ async def scrape_company_details(url: str) -> CompanyDetails:
         
         try:
             page = await context.new_page()
-            await page.goto(url, wait_until='networkidle', timeout=300000)
-            await page.wait_for_timeout(5000)
+            await page.goto(url, wait_until='domcontentloaded', timeout=120000)
+            try:
+                await page.wait_for_selector('h1, .org-top-card-summary, [data-test-id="about-us__title"]', timeout=4000)
+            except Exception:
+                await page.wait_for_timeout(1500)
             
             # Scroll to load dynamic content
             await page.evaluate("window.scrollTo(0, document.body.scrollHeight/3)")
@@ -3941,8 +3961,7 @@ async def scrape_company_details(url: str) -> CompanyDetails:
             
             company_data = {}
             
-            # Get page content for parsing
-            content = await page.content()
+            # Avoid full page HTML dump to reduce memory/CPU
             
             # Extract company name
             try:
@@ -3997,7 +4016,10 @@ async def scrape_company_details(url: str) -> CompanyDetails:
                 about_tab = await page.query_selector('a[href*="/about/"]')
                 if (about_tab):
                     await about_tab.click()
-                    await page.wait_for_timeout(10000)
+                    try:
+                        await page.wait_for_selector('[data-test-id="about-us__description"], .org-about-us-organization-description__text', timeout=4000)
+                    except Exception:
+                        await page.wait_for_timeout(1500)
                 
                 # Extract about us text
                 about_selectors = [
@@ -4686,33 +4708,29 @@ async def scrape_company_details(url: str) -> CompanyDetails:
                     people_url = await people_link.get_attribute('href')
                     if people_url and not people_url.startswith('http'):
                         people_url = f"https://www.linkedin.com{people_url}"
-                    
-                    await page.goto(people_url, wait_until='networkidle')
-                    await page.wait_for_timeout(10000)
-                    
+                    await page.goto(people_url, wait_until='domcontentloaded', timeout=60000)
+                    try:
+                        await page.wait_for_selector('.org-people-profile-card', timeout=4000)
+                    except Exception:
+                        await page.wait_for_timeout(1500)
                     employees = []
                     employee_cards = await page.query_selector_all('.org-people-profile-card')
-                    
                     for card in employee_cards[:5]:  # Limit to 5 employees
                         emp = {}
                         try:
                             name_elem = await card.query_selector('.artdeco-entity-lockup__title')
                             if name_elem:
                                 emp['name'] = await name_elem.inner_text()
-                            
                             title_elem = await card.query_selector('.artdeco-entity-lockup__subtitle')
                             if title_elem:
                                 emp['title'] = await title_elem.inner_text()
-                            
                             profile_elem = await card.query_selector('a.app-aware-link')
                             if profile_elem:
                                 emp['profile_url'] = await profile_elem.get_attribute('href')
-                            
                             if emp:
                                 employees.append(emp)
                         except:
                             continue
-                    
                     company_data['employees'] = employees
             except:
                 pass
