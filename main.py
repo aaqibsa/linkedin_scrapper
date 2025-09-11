@@ -6,6 +6,13 @@ from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, HttpUrl
 from typing import Optional, List
+import os
+from utils import map_location_to_known_state
+from known_states import KNOWN_STATES
+from utils import map_location_to_known_city
+from known_cities import KNOWN_CITIES
+from utils import map_location_to_known_country
+from known_countries import KNOWN_COUNTRIES
 from linkedin_mainn import (
     # Core scraping functions
     scrape_company_details,
@@ -102,6 +109,9 @@ class CompanyDetails(BaseModel):
     founded: Optional[str] = None
     locations: Optional[List[str]] = None
     unique_countries_count: Optional[int] = None
+    company_state: Optional[str] = None # New field for mapped state name
+    company_city: Optional[str] = None # New field for mapped city name
+    company_country: Optional[str] = None
     address: Optional[AddressDetails] = None
     scraped_at: Optional[datetime] = None
 

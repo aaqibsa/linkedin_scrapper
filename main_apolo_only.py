@@ -14,20 +14,24 @@ load_dotenv()
 # ---------------------- Pydantic Models ---------------------- #
 
 class CompanyResearch(BaseModel):
-    company_name: str
-    description: Optional[str] = None
-    address: Optional[List[str]] = None
-    state: Optional[str] = None
-    postal_code: Optional[str] = None
-    phone: Optional[List[str]] = None
-    country: Optional[str] = None
-    email: Optional[str] = None
-    country_operation: Optional[int] = None
-    revenue: Optional[float] = None
-    employees: Optional[str] = None
-    website: Optional[str] = None
-    industry_type: Optional[str] = None
-    status: str = "completed"
+        company_name: str
+        description: Optional[str] = None
+        address: Optional[List[str]] = None
+        state: Optional[str] = None
+        postal_code: Optional[str] = None
+        phone: Optional[List[str]] = None
+        country: Optional[str] = None
+        email: Optional[str] = None
+        locations: Optional[List[str]]=None
+        city : Optional[str]=None
+        state: Optional[str]=None
+        street: Optional[str]=None
+        country_operation: Optional[int] = None
+        revenue: Optional[float] = None
+        employees: Optional[str] = None
+        website: Optional[str] = None
+        industry_type: Optional[str] = None
+        status: str = "completed"
 
 # ---------------------- Core Research Logic ---------------------- #
 

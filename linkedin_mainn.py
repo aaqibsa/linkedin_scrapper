@@ -1,16 +1,22 @@
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, HttpUrl
-from typing import Optional, List, Dict
+from typing import Optional, List, Dict, Any
 import re
 from playwright.async_api import async_playwright
 import json
 from datetime import datetime
 import os
 import builtins as _builtins
+from utils import map_location_to_known_state
+from known_states import KNOWN_STATES
+from utils import map_location_to_known_country
+from known_countries import KNOWN_COUNTRIES
+from utils import map_location_to_known_city
+from known_cities import KNOWN_CITIES
 
 # Enable quiet mode by default; set DEBUG_SCRAPER=1 to see debug logs
-DEBUG = os.getenv('DEBUG_SCRAPER', '0') == '1'
+DEBUG = os.getenv('DEBUG_SCRAPER', '1') == '1'
 
 def print(*args, **kwargs):  # type: ignore[override]
     if DEBUG:
@@ -788,7 +794,7 @@ def process_address_details(text: str) -> Optional[AddressDetails]:
     Enhanced to handle locations from the locations array with international formats"""
     if not text or len(text) < 3:
         return None
-
+        
     # Clean the input text
     text = text.strip()
     original_text = text
@@ -853,6 +859,7 @@ def process_address_details(text: str) -> Optional[AddressDetails]:
                 street=None,
                 city=country_name,
                 state=None,
+                mapped_state=None, # New field for the mapped state name
                 country=country_name
             )
     
@@ -1086,6 +1093,7 @@ def process_address_details(text: str) -> Optional[AddressDetails]:
                 street=street,
                 city=city,
                 state=state,
+                mapped_state=None, # New field for the mapped state name
                 country=country
             )
     
@@ -1312,22 +1320,85 @@ def process_address_details(text: str) -> Optional[AddressDetails]:
     # This preserves original format like US, CN, PK, UAE
     country_preserve_original = True
     
-    # State/Province mappings - Enhanced with Pakistan, India, Canada, and more
+    # State/Province mappings from around the world
     state_mappings = {
-        # US States - abbreviations
-        'ca': 'California', 'ny': 'New York', 'tx': 'Texas',
-        'fl': 'Florida', 'il': 'Illinois', 'pa': 'Pennsylvania',
-        'oh': 'Ohio', 'ga': 'Georgia', 'nc': 'North Carolina',
-        'mi': 'Michigan', 'nj': 'New Jersey', 'va': 'Virginia',
-        'wa': 'Washington', 'az': 'Arizona', 'ma': 'Massachusetts',
-        'tn': 'Tennessee', 'in': 'Indiana', 'mo': 'Missouri',
-        'md': 'Maryland', 'wi': 'Wisconsin', 'co': 'Colorado',
-        'mn': 'Minnesota', 'sc': 'South Carolina', 'al': 'Alabama',
-        'la': 'Louisiana', 'ky': 'Kentucky', 'or': 'Oregon',
-        'ok': 'Oklahoma', 'ct': 'Connecticut', 'ia': 'Iowa',
-        'ms': 'Mississippi', 'ar': 'Arkansas', 'ks': 'Kansas',
-        'ut': 'Utah', 'nv': 'Nevada', 'nm': 'New Mexico',
-        'wv': 'West Virginia', 'ne': 'Nebraska', 'id': 'Idaho',
+        # Afghanistan
+        'Balkh': 'Balkh', 'Herat': 'Herat', 'Kabol': 'Kabol', 'Qandahar': 'Qandahar',
+        # Angola
+        'Benguela': 'Benguela', 'Huambo': 'Huambo', 'Luanda': 'Luanda', 'Namibe': 'Namibe',
+        # Albania
+        'Tirana': 'Tirana',
+        # Andorra
+        'Andorra la Vella': 'Andorra la Vella',
+        # UAE
+        'Abu Dhabi': 'Abu Dhabi', 'Ajman': 'Ajman', 'Dubai': 'Dubai', 'Sharja': 'Sharja',
+        # Argentina
+        'Buenos Aires': 'Buenos Aires', 'Catamarca': 'Catamarca', 'Córdoba': 'Córdoba',
+        'Chaco': 'Chaco', 'Chubut': 'Chubut', 'Corrientes': 'Corrientes',
+        'Distrito Federal': 'Distrito Federal', 'Entre Rios': 'Entre Rios',
+        'Formosa': 'Formosa', 'Jujuy': 'Jujuy', 'La Rioja': 'La Rioja',
+        'Mendoza': 'Mendoza', 'Misiones': 'Misiones', 'Neuquén': 'Neuquén',
+        'Salta': 'Salta', 'San Juan': 'San Juan', 'San Luis': 'San Luis',
+        'Santa Fé': 'Santa Fé', 'Santiago del Estero': 'Santiago del Estero',
+        'Tucumán': 'Tucumán',
+        # Armenia
+        'Lori': 'Lori', 'Yerevan': 'Yerevan', 'Širak': 'Širak',
+        # Australia
+        'Capital Region': 'Capital Region', 'New South Wales': 'New South Wales',
+        'Queensland': 'Queensland', 'South Australia': 'South Australia',
+        'Tasmania': 'Tasmania', 'Victoria': 'Victoria', 'West Australia': 'West Australia',
+        # Austria
+        'Kärnten': 'Kärnten', 'North Austria': 'North Austria', 'Salzburg': 'Salzburg',
+        'Steiermark': 'Steiermark', 'Tiroli': 'Tiroli', 'Wien': 'Wien',
+        # Azerbaijan
+        'Baki': 'Baki', 'Gäncä': 'Gäncä', 'Mingäçevir': 'Mingäçevir', 'Sumqayit': 'Sumqayit',
+        # China
+        'Anhui': 'Anhui', 'Chongqing': 'Chongqing', 'Fujian': 'Fujian', 'Gansu': 'Gansu',
+        'Guangdong': 'Guangdong', 'Guangxi': 'Guangxi', 'Guizhou': 'Guizhou',
+        'Hainan': 'Hainan', 'Hebei': 'Hebei', 'Heilongjiang': 'Heilongjiang',
+        'Henan': 'Henan', 'Hubei': 'Hubei', 'Hunan': 'Hunan',
+        'Inner Mongolia': 'Inner Mongolia', 'Jiangsu': 'Jiangsu', 'Jiangxi': 'Jiangxi',
+        'Jilin': 'Jilin', 'Liaoning': 'Liaoning', 'Ningxia': 'Ningxia',
+        'Peking': 'Peking', 'Qinghai': 'Qinghai', 'Shaanxi': 'Shaanxi',
+        'Shandong': 'Shandong', 'Shanghai': 'Shanghai', 'Shanxi': 'Shanxi',
+        'Sichuan': 'Sichuan', 'Tianjin': 'Tianjin', 'Tibet': 'Tibet',
+        'Xinxiang': 'Xinxiang', 'Yunnan': 'Yunnan', 'Zhejiang': 'Zhejiang',
+        # Brazil
+        'Acre': 'Acre', 'Alagoas': 'Alagoas', 'Amapá': 'Amapá', 'Amazonas': 'Amazonas',
+        'Bahia': 'Bahia', 'Ceará': 'Ceará', 'Distrito Federal': 'Distrito Federal',
+        'Espírito Santo': 'Espírito Santo', 'Goiás': 'Goiás', 'Maranhão': 'Maranhão',
+        'Mato Grosso': 'Mato Grosso', 'Mato Grosso do Sul': 'Mato Grosso do Sul',
+        'Minas Gerais': 'Minas Gerais', 'Paraíba': 'Paraíba', 'Paraná': 'Paraná',
+        'Pará': 'Pará', 'Pernambuco': 'Pernambuco', 'Piauí': 'Piauí',
+        'Rio de Janeiro': 'Rio de Janeiro', 'Rio Grande do Norte': 'Rio Grande do Norte',
+        'Rio Grande do Sul': 'Rio Grande do Sul', 'Rondônia': 'Rondônia',
+        'Roraima': 'Roraima', 'Santa Catarina': 'Santa Catarina',
+        'São Paulo': 'São Paulo', 'Sergipe': 'Sergipe', 'Tocantins': 'Tocantins',
+        # Canada
+        'Alberta': 'Alberta', 'British Colombia': 'British Colombia',
+        'Manitoba': 'Manitoba', 'Newfoundland': 'Newfoundland',
+        'Nova Scotia': 'Nova Scotia', 'Ontario': 'Ontario',
+        'Québec': 'Québec', 'Saskatchewan': 'Saskatchewan',
+        # United States
+        'Alabama': 'Alabama', 'Alaska': 'Alaska', 'Arizona': 'Arizona',
+        'Arkansas': 'Arkansas', 'California': 'California', 'Colorado': 'Colorado',
+        'Connecticut': 'Connecticut', 'District of Columbia': 'District of Columbia',
+        'Florida': 'Florida', 'Georgia': 'Georgia', 'Hawaii': 'Hawaii',
+        'Idaho': 'Idaho', 'Illinois': 'Illinois', 'Indiana': 'Indiana',
+        'Iowa': 'Iowa', 'Kansas': 'Kansas', 'Kentucky': 'Kentucky',
+        'Louisiana': 'Louisiana', 'Maryland': 'Maryland', 'Massachusetts': 'Massachusetts',
+        'Michigan': 'Michigan', 'Minnesota': 'Minnesota', 'Mississippi': 'Mississippi',
+        'Missouri': 'Missouri', 'Montana': 'Montana', 'Nebraska': 'Nebraska',
+        'Nevada': 'Nevada', 'New Hampshire': 'New Hampshire', 'New Jersey': 'New Jersey',
+        'New Mexico': 'New Mexico', 'New York': 'New York',
+        'North Carolina': 'North Carolina', 'North Dakota': 'North Dakota',
+        'Ohio': 'Ohio', 'Oklahoma': 'Oklahoma', 'Oregon': 'Oregon',
+        'Pennsylvania': 'Pennsylvania', 'Rhode Island': 'Rhode Island',
+        'South Carolina': 'South Carolina', 'South Dakota': 'South Dakota',
+        'Tennessee': 'Tennessee', 'Texas': 'Texas', 'Utah': 'Utah',
+        'Virginia': 'Virginia', 'Washington': 'Washington',
+        'West Virginia': 'West Virginia', 'Wisconsin': 'Wisconsin',
+        'Wyoming': 'Wyoming',
         'nh': 'New Hampshire', 'hi': 'Hawaii', 'me': 'Maine',
         'ri': 'Rhode Island', 'mt': 'Montana', 'de': 'Delaware',
         'sd': 'South Dakota', 'nd': 'North Dakota', 'ak': 'Alaska',
@@ -1434,6 +1505,7 @@ def process_address_details(text: str) -> Optional[AddressDetails]:
                 street=street,
                 city=city,
                 state=state,
+                mapped_state=None, # New field for the mapped state name
                 country=country
             )
     
@@ -1480,6 +1552,7 @@ def process_address_details(text: str) -> Optional[AddressDetails]:
                 street=street,
                 city=city,
                 state=state,
+                mapped_state=None, # New field for the mapped state name
                 country=country
             )
     
@@ -1514,6 +1587,7 @@ def process_address_details(text: str) -> Optional[AddressDetails]:
             street=street,
             city=city,
             state=state,
+            mapped_state=None, # New field for the mapped state name
             country=country
         )
     
@@ -2268,6 +2342,7 @@ def process_address_details(text: str) -> Optional[AddressDetails]:
         street=street,
         city=city,
         state=state,
+        mapped_state=None, # New field for the mapped state name
         country=country
     )
 
@@ -3468,125 +3543,7 @@ def extract_countries_from_locations(locations: List[str]) -> Dict[str, int]:
         # Country codes to full names - Enhanced with more mappings
         'pk': 'Pakistan',
         'ae': 'United Arab Emirates', 
-        'sa': 'Saudi Arabia',
-        'eg': 'Egypt',
-        'us': 'United States',
-        'usa': 'United States',
-        'uae': 'United Arab Emirates',
-        'uk': 'United Kingdom',
-        'gb': 'United Kingdom',  # Great Britain
-        'ca': 'Canada',
-        'au': 'Australia',
-        'cn': 'China',
-        'in': 'India',
-        'de': 'Germany',
-        'fr': 'France',
-        'it': 'Italy',
-        'es': 'Spain',
-        'jp': 'Japan',
-        'kr': 'South Korea',
-        'sg': 'Singapore',
-        'my': 'Malaysia',
-        'th': 'Thailand',
-        'br': 'Brazil',
-        'mx': 'Mexico',
-        'ar': 'Argentina',
-        'cl': 'Chile',
-        'co': 'Colombia',
-        'pe': 'Peru',
-        'nl': 'Netherlands',
-        'ch': 'Switzerland',
-        'at': 'Austria',
-        'be': 'Belgium',
-        'se': 'Sweden',
-        'no': 'Norway',
-        'dk': 'Denmark',
-        'fi': 'Finland',
-        'ie': 'Ireland',
-        'pt': 'Portugal',
-        'gr': 'Greece',
-        'pl': 'Poland',
-        'cz': 'Czech Republic',
-        'hu': 'Hungary',
-        'sk': 'Slovakia',
-        'si': 'Slovenia',
-        'hr': 'Croatia',
-        'bg': 'Bulgaria',
-        'ro': 'Romania',
-        'ee': 'Estonia',
-        'lv': 'Latvia',
-        'lt': 'Lithuania',
-        'id': 'Indonesia',
-        'vn': 'Vietnam',
-        'tw': 'Taiwan',
-        'hk': 'Hong Kong',
-        'nz': 'New Zealand',
-        'za': 'South Africa',
-        'ph': 'Philippines',
-        'bd': 'Bangladesh',
-        'lk': 'Sri Lanka',
-        'np': 'Nepal',
-        'mm': 'Myanmar',
-        'kh': 'Cambodia',
-        'la': 'Laos',
-        'tr': 'Turkey',
-        'il': 'Israel',
-        'jo': 'Jordan',
-        'lb': 'Lebanon',
-        'sy': 'Syria',
-        'iq': 'Iraq',
-        'ir': 'Iran',
-        'af': 'Afghanistan',
-        'kw': 'Kuwait',
-        'qa': 'Qatar',
-        'bh': 'Bahrain',
-        'om': 'Oman',
-        'ye': 'Yemen',
-        'ma': 'Morocco',
-        'dz': 'Algeria',
-        'tn': 'Tunisia',
-        'ly': 'Libya',
-        'sd': 'Sudan',
-        'et': 'Ethiopia',
-        'ke': 'Kenya',
-        'tz': 'Tanzania',
-        'ug': 'Uganda',
-        'rw': 'Rwanda',
-        'gh': 'Ghana',
-        'ng': 'Nigeria',
-        'ci': 'Ivory Coast',
-        'sn': 'Senegal',
-        'ml': 'Mali',
-        'bf': 'Burkina Faso',
-        'ne': 'Niger',
-        'td': 'Chad',
-        'cm': 'Cameroon',
-        'ga': 'Gabon',
-        'cg': 'Congo',
-        'cd': 'Democratic Republic of Congo',
-        'ao': 'Angola',
-        'na': 'Namibia',
-        'bw': 'Botswana',
-        'zw': 'Zimbabwe',
-        'zm': 'Zambia',
-        'mw': 'Malawi',
-        'mz': 'Mozambique',
-        'mg': 'Madagascar',
-        'mu': 'Mauritius',
-        'sc': 'Seychelles',
-        'ru': 'Russia',
-        'ua': 'Ukraine',
-        'by': 'Belarus',
-        'md': 'Moldova',
-        'ge': 'Georgia',
-        'am': 'Armenia',
-        'az': 'Azerbaijan',
-        'kz': 'Kazakhstan',
-        'kg': 'Kyrgyzstan',
-        'tj': 'Tajikistan',
-        'tm': 'Turkmenistan',
-        'uz': 'Uzbekistan',
-        'mn': 'Mongolia'
+        
     }
     
     # Known countries (full names) - comprehensive mappings as per system spec
@@ -3913,6 +3870,9 @@ class CompanyDetails(BaseModel):
     headquarters: Optional[str] = None
     founded: Optional[str] = None
     locations: Optional[List[str]] = None
+    company_state: Optional[str] = None # New field for mapped state name
+    company_country: Optional[str] = None # New field for mapped country name
+    company_city: Optional[str] = None # New field for mapped city name
     raw_locations_data: Optional[str] = None  # New field for complete LinkedIn locations data
     unique_countries_count: Optional[int] = None
     countries_breakdown: Optional[Dict[str, int]] = None  # Detailed country breakdown with counts
@@ -4871,6 +4831,51 @@ async def scrape_company_details(url: str) -> CompanyDetails:
             # Debug: Print what was extracted
             print(f"Extracted data: {json.dumps(company_data, indent=2, default=str)}")
             
+            # Try to map a state from the primary location
+            if primary_location:
+                company_data['company_state'] = map_location_to_known_state(primary_location, KNOWN_STATES)
+                if company_data['company_state']:
+                    print(f"✓ Mapped company_state: {company_data['company_state']}")
+                else:
+                    print("✗ No company_state mapped from primary_location")
+            else:
+                company_data['company_state'] = None
+                print("✗ No primary_location available to map company_state")
+
+            # Try to map a country from the primary location
+            if primary_location:
+                company_data['company_country'] = map_location_to_known_country(primary_location, KNOWN_COUNTRIES)
+                if company_data['company_country']:
+                    print(f"✓ Mapped company_country: {company_data['company_country']}")
+                else:
+                    print("✗ No company_country mapped from primary_location")
+            else:
+                company_data['company_country'] = None
+                print("✗ No primary_location available to map company_country")
+
+            # Try to map a city from the primary location
+            if primary_location:
+                company_data['company_city'] = map_location_to_known_city(primary_location, KNOWN_CITIES)
+                if company_data['company_city']:
+                    print(f"✓ Mapped company_city: {company_data['company_city']}")
+                else:
+                    print("✗ No company_city mapped from primary_location")
+            else:
+                company_data['company_city'] = None
+                print("✗ No primary_location available to map company_city")
+
+            # Debug: Print what was extracted
+            print(f"Extracted data: {json.dumps(company_data, indent=2, default=str)}")
+            
+            print(f"Debug: primary_location before mapping: {primary_location}")
+            # Try to map a state from the primary location
+            if primary_location:
+                company_data['company_state'] = map_location_to_known_state(primary_location, KNOWN_STATES)
+                if company_data['company_state']:
+                    print(f"✓ Mapped company_state: {company_data['company_state']}")
+                else:
+                    print("✗ No company_state mapped from primary_location")
+
             return CompanyDetails(**company_data)
             
         except Exception as e:
@@ -4900,6 +4905,15 @@ async def scrape_company(request: CompanyRequest):
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 
+
+# New helper function to map location to known state
+def map_location_to_known_state(location: str, known_states: List[str]) -> Optional[str]:
+    normalized_location = location.lower()
+    for state in known_states:
+        # Use regex to find the whole word to avoid partial matches
+        if re.search(r'\b' + re.escape(state.lower()) + r'\b', normalized_location):
+            return state
+    return None
 
 if __name__ == "__main__":
     import uvicorn
