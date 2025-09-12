@@ -680,7 +680,6 @@ def universal_location_extractor(text: str) -> dict:
 
 def extract_address_with_named_groups(text: str) -> Optional[dict]:
     """Extract city, state, country using the named groups regex pattern
-    Pattern: ^(?P<city>[A-Za-z\s]+),\s*(?P<state>[A-Za-z\s]+),\s*(?P<country>[A-Za-z\s]+)$
     
     Returns:
         dict with keys: city, state, country, or None if no match
@@ -3435,38 +3434,6 @@ async def scrape_company_details(url: str) -> CompanyDetails:
                     company_data['countries_breakdown'] = countries_found
                     print(f"✓ Countries breakdown: {countries_found}")
                     print(f"✓ Final unique_countries_count: {company_data['unique_countries_count']}")
-                else:
-                    # Fallback to the original count method using processed locations
-                    fallback_count = count_unique_countries(company_data['locations'])
-                    company_data['unique_countries_count'] = fallback_count
-                    print(f"✓ Fallback country count from processed locations: {fallback_count}")
-                    
-                    # Try to create a basic breakdown even with fallback method
-                    fallback_countries = {}
-                    for location in company_data['locations']:
-                        # Look for country codes or names in the location string
-                        location_upper = location.upper()
-                        if ' CN' in location_upper or location_upper.endswith(' CN'):
-                            fallback_countries['China'] = fallback_countries.get('China', 0) + 1
-                        elif ' PK' in location_upper or location_upper.endswith(' PK'):
-                            fallback_countries['Pakistan'] = fallback_countries.get('Pakistan', 0) + 1
-                        elif ' US' in location_upper or location_upper.endswith(' US'):
-                            fallback_countries['United States'] = fallback_countries.get('United States', 0) + 1
-                        elif ' UK' in location_upper or location_upper.endswith(' UK'):
-                            fallback_countries['United Kingdom'] = fallback_countries.get('United Kingdom', 0) + 1
-                        elif ' AU' in location_upper or location_upper.endswith(' AU'):
-                            fallback_countries['Australia'] = fallback_countries.get('Australia', 0) + 1
-                        elif ' CA' in location_upper or location_upper.endswith(' CA'):
-                            fallback_countries['Canada'] = fallback_countries.get('Canada', 0) + 1
-                        elif ' AE' in location_upper or location_upper.endswith(' AE'):
-                            fallback_countries['United Arab Emirates'] = fallback_countries.get('United Arab Emirates', 0) + 1
-                    
-                    if fallback_countries:
-                        # Update the count to match the actual number of unique countries found
-                        company_data['unique_countries_count'] = len(fallback_countries)
-                        company_data['countries_breakdown'] = fallback_countries
-                        print(f"✓ Fallback countries breakdown: {fallback_countries}")
-                        print(f"✓ Corrected unique_countries_count: {company_data['unique_countries_count']}")
             else:
                 company_data['unique_countries_count'] = 0
                 print("✗ No processed locations found - unique countries count set to 0")
@@ -3554,15 +3521,6 @@ async def scrape_company(request: CompanyRequest):
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 
-
-# New helper function to map location to known state
-def map_location_to_known_state(location: str, known_states: List[str]) -> Optional[str]:
-    normalized_location = location.lower()
-    for state in known_states:
-        # Use regex to find the whole word to avoid partial matches
-        if re.search(r'\b' + re.escape(state.lower()) + r'\b', normalized_location):
-            return state
-    return None
 
 if __name__ == "__main__":
     import uvicorn
