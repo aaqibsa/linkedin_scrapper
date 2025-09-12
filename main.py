@@ -109,9 +109,6 @@ class CompanyDetails(BaseModel):
     founded: Optional[str] = None
     locations: Optional[List[str]] = None
     unique_countries_count: Optional[int] = None
-    company_state: Optional[str] = None # New field for mapped state name
-    company_city: Optional[str] = None # New field for mapped city name
-    company_country: Optional[str] = None
     address: Optional[AddressDetails] = None
     scraped_at: Optional[datetime] = None
 

@@ -857,10 +857,6 @@ def process_address_details(text: str) -> Optional[AddressDetails]:
             return AddressDetails(
                 full_address=text,
                 street=None,
-                city=country_name,
-                state=None,
-                mapped_state=None, # New field for the mapped state name
-                country=country_name
             )
     
     # Initialize ALL components at the start
@@ -911,14 +907,12 @@ def process_address_details(text: str) -> Optional[AddressDetails]:
                     city = groups[1].strip()
                     postal = groups[2].strip()  # Keep for reference
                     state = groups[3].strip()
-                    country_code = groups[4].strip().upper()
                     
                 elif i == 1:  # Universal format with commas
                     street = groups[0].strip()
                     city = groups[1].strip()
                     postal = groups[2].strip()  # Keep for reference
                     state = groups[3].strip()
-                    country_code = groups[4].strip().upper()
                     
                 elif i == 2:  # Asian/space-separated format
                     # For Asian addresses, may need special street parsing
@@ -945,147 +939,21 @@ def process_address_details(text: str) -> Optional[AddressDetails]:
                     
                     postal = groups[2].strip()
                     state = groups[3].strip()
-                    country_code = groups[4].strip().upper()
                     
                 else:  # Other 5-group patterns
                     street = groups[0].strip()
                     city = groups[1].strip()
                     postal = groups[2].strip() if groups[2] else None
                     state = groups[3].strip()
-                    country_code = groups[4].strip().upper()
                     
             elif len(groups) == 4:  # Patterns without postal: street, city, state, country
                 street = groups[0].strip()
                 city = groups[1].strip()
                 state = groups[2].strip()
-                country_code = groups[3].strip().upper()
-            
-            # Universal state mapping and country processing
-            if state and country_code:
-                # Apply universal state mappings for common abbreviations
-                state_mappings_universal = {
-                    # US States
-                    'ca': 'California', 'ny': 'New York', 'tx': 'Texas', 'fl': 'Florida',
-                    'il': 'Illinois', 'pa': 'Pennsylvania', 'oh': 'Ohio', 'ga': 'Georgia',
-                    'nc': 'North Carolina', 'mi': 'Michigan', 'nj': 'New Jersey', 'va': 'Virginia',
-                    'wa': 'Washington', 'az': 'Arizona', 'ma': 'Massachusetts', 'tn': 'Tennessee',
-                    'in': 'Indiana', 'mo': 'Missouri', 'md': 'Maryland', 'wi': 'Wisconsin',
-                    'co': 'Colorado', 'mn': 'Minnesota', 'sc': 'South Carolina', 'al': 'Alabama',
-                    'la': 'Louisiana', 'ky': 'Kentucky', 'or': 'Oregon', 'ok': 'Oklahoma',
-                    'ct': 'Connecticut', 'ia': 'Iowa', 'ms': 'Mississippi', 'ar': 'Arkansas',
-                    'ks': 'Kansas', 'ut': 'Utah', 'nv': 'Nevada', 'nm': 'New Mexico',
-                    'wv': 'West Virginia', 'ne': 'Nebraska', 'id': 'Idaho', 'nh': 'New Hampshire',
-                    'hi': 'Hawaii', 'me': 'Maine', 'ri': 'Rhode Island', 'mt': 'Montana',
-                    'de': 'Delaware', 'sd': 'South Dakota', 'nd': 'North Dakota', 'ak': 'Alaska',
-                    'vt': 'Vermont', 'wy': 'Wyoming',
-                    
-                    # Canadian Provinces
-                    'on': 'Ontario', 'bc': 'British Columbia', 'ab': 'Alberta', 'sk': 'Saskatchewan',
-                    'mb': 'Manitoba', 'qc': 'Quebec', 'nb': 'New Brunswick', 'ns': 'Nova Scotia',
-                    'pe': 'Prince Edward Island', 'nl': 'Newfoundland and Labrador',
-                    
-                    # Australian States
-                    'nsw': 'New South Wales', 'vic': 'Victoria', 'qld': 'Queensland', 'wa': 'Western Australia',
-                    'sa': 'South Australia', 'tas': 'Tasmania', 'act': 'Australian Capital Territory',
-                    'nt': 'Northern Territory',
-                    
-                    # German States
-                    'bw': 'Baden-Württemberg', 'by': 'Bavaria', 'be': 'Berlin', 'bb': 'Brandenburg',
-                    'hb': 'Bremen', 'hh': 'Hamburg', 'he': 'Hesse', 'mv': 'Mecklenburg-Vorpommern',
-                    'ni': 'Lower Saxony', 'nw': 'North Rhine-Westphalia', 'rp': 'Rhineland-Palatinate',
-                    'sl': 'Saarland', 'sn': 'Saxony', 'st': 'Saxony-Anhalt', 'sh': 'Schleswig-Holstein',
-                    'th': 'Thuringia'
-                }
-                
-                # Apply state mapping if state is an abbreviation
-                if len(state) <= 3 and state.lower() in state_mappings_universal:
-                    state = state_mappings_universal[state.lower()]
-                else:
-                    state = state.title()  # Just capitalize properly
-                
-                # Universal country code mapping - comprehensive list
-                country_code_mapping = {
-                    'US': 'United States', 'USA': 'United States',
-                    'UK': 'United Kingdom', 'GB': 'United Kingdom',
-                    'CA': 'Canada', 'CAN': 'Canada',
-                    'AU': 'Australia', 'AUS': 'Australia',
-                    'DE': 'Germany', 'DEU': 'Germany',
-                    'FR': 'France', 'FRA': 'France',
-                    'IT': 'Italy', 'ITA': 'Italy',
-                    'ES': 'Spain', 'ESP': 'Spain',
-                    'CN': 'China', 'CHN': 'China',
-                    'JP': 'Japan', 'JPN': 'Japan',
-                    'KR': 'South Korea', 'KOR': 'South Korea',
-                    'IN': 'India', 'IND': 'India',
-                    'PK': 'Pakistan', 'PAK': 'Pakistan',
-                    'BD': 'Bangladesh', 'BGD': 'Bangladesh',
-                    'TH': 'Thailand', 'THA': 'Thailand',
-                    'VN': 'Vietnam', 'VNM': 'Vietnam',
-                    'ID': 'Indonesia', 'IDN': 'Indonesia',
-                    'MY': 'Malaysia', 'MYS': 'Malaysia',
-                    'SG': 'Singapore', 'SGP': 'Singapore',
-                    'PH': 'Philippines', 'PHL': 'Philippines',
-                    'BR': 'Brazil', 'BRA': 'Brazil',
-                    'MX': 'Mexico', 'MEX': 'Mexico',
-                    'AR': 'Argentina', 'ARG': 'Argentina',
-                    'CL': 'Chile', 'CHL': 'Chile',
-                    'CO': 'Colombia', 'COL': 'Colombia',
-                    'PE': 'Peru', 'PER': 'Peru',
-                    'ZA': 'South Africa', 'ZAF': 'South Africa',
-                    'EG': 'Egypt', 'EGY': 'Egypt',
-                    'MA': 'Morocco', 'MAR': 'Morocco',
-                    'NG': 'Nigeria', 'NGA': 'Nigeria',
-                    'KE': 'Kenya', 'KEN': 'Kenya',
-                    'AE': 'United Arab Emirates', 'UAE': 'United Arab Emirates',
-                    'SA': 'Saudi Arabia', 'SAU': 'Saudi Arabia',
-                    'TR': 'Turkey', 'TUR': 'Turkey',
-                    'RU': 'Russia', 'RUS': 'Russia',
-                    'UA': 'Ukraine', 'UKR': 'Ukraine',
-                    'PL': 'Poland', 'POL': 'Poland',
-                    'NL': 'Netherlands', 'NLD': 'Netherlands',
-                    'BE': 'Belgium', 'BEL': 'Belgium',
-                    'CH': 'Switzerland', 'CHE': 'Switzerland',
-                    'AT': 'Austria', 'AUT': 'Austria',
-                    'SE': 'Sweden', 'SWE': 'Sweden',
-                    'NO': 'Norway', 'NOR': 'Norway',
-                    'DK': 'Denmark', 'DNK': 'Denmark',
-                    'FI': 'Finland', 'FIN': 'Finland',
-                    'IE': 'Ireland', 'IRL': 'Ireland',
-                    'PT': 'Portugal', 'PRT': 'Portugal',
-                    'GR': 'Greece', 'GRC': 'Greece',
-                    'CZ': 'Czech Republic', 'CZE': 'Czech Republic',
-                    'HU': 'Hungary', 'HUN': 'Hungary',
-                    'RO': 'Romania', 'ROU': 'Romania',
-                    'BG': 'Bulgaria', 'BGR': 'Bulgaria',
-                    'HR': 'Croatia', 'HRV': 'Croatia',
-                    'SI': 'Slovenia', 'SVN': 'Slovenia',
-                    'SK': 'Slovakia', 'SVK': 'Slovakia',
-                    'LT': 'Lithuania', 'LTU': 'Lithuania',
-                    'LV': 'Latvia', 'LVA': 'Latvia',
-                    'EE': 'Estonia', 'EST': 'Estonia',
-                    'IL': 'Israel', 'ISR': 'Israel',
-                    'LB': 'Lebanon', 'LBN': 'Lebanon',
-                    'JO': 'Jordan', 'JOR': 'Jordan',
-                    'KW': 'Kuwait', 'KWT': 'Kuwait',
-                    'QA': 'Qatar', 'QAT': 'Qatar',
-                    'BH': 'Bahrain', 'BHR': 'Bahrain',
-                    'OM': 'Oman', 'OMN': 'Oman',
-                    'NZ': 'New Zealand', 'NZL': 'New Zealand'
-                }
-                
-                # Convert country code to full name or keep as-is if not found
-                if country_code in country_code_mapping:
-                    country = country_code_mapping[country_code]
-                else:
-                    country = country_code  # Keep original if not in mapping
             
             print(f"Parsed components - Street: '{street}', City: '{city}', State: '{state}', Country: '{country}'")
             
-            # Clean up full address by replacing country code with full name
-            if country_code and country_code in text:
-                full_address = text.replace(f' {country_code}', f', {country}')
-            else:
-                full_address = text  # Keep original if no country code found
+            full_address = text  # Keep original if no country code found
             
             # Return immediately with parsed components
             return AddressDetails(
@@ -1316,1034 +1184,10 @@ def process_address_details(text: str) -> Optional[AddressDetails]:
             secondary_blocks.extend(remaining_lines)
             print(f"Added remaining primary lines to secondary for fallback: {remaining_lines}")
     
-    # Keep country codes as-is - no conversion to full names
-    # This preserves original format like US, CN, PK, UAE
-    country_preserve_original = True
-    
-    # State/Province mappings from around the world
-    state_mappings = {
-        # Afghanistan
-        'Balkh': 'Balkh', 'Herat': 'Herat', 'Kabol': 'Kabol', 'Qandahar': 'Qandahar',
-        # Angola
-        'Benguela': 'Benguela', 'Huambo': 'Huambo', 'Luanda': 'Luanda', 'Namibe': 'Namibe',
-        # Albania
-        'Tirana': 'Tirana',
-        # Andorra
-        'Andorra la Vella': 'Andorra la Vella',
-        # UAE
-        'Abu Dhabi': 'Abu Dhabi', 'Ajman': 'Ajman', 'Dubai': 'Dubai', 'Sharja': 'Sharja',
-        # Argentina
-        'Buenos Aires': 'Buenos Aires', 'Catamarca': 'Catamarca', 'Córdoba': 'Córdoba',
-        'Chaco': 'Chaco', 'Chubut': 'Chubut', 'Corrientes': 'Corrientes',
-        'Distrito Federal': 'Distrito Federal', 'Entre Rios': 'Entre Rios',
-        'Formosa': 'Formosa', 'Jujuy': 'Jujuy', 'La Rioja': 'La Rioja',
-        'Mendoza': 'Mendoza', 'Misiones': 'Misiones', 'Neuquén': 'Neuquén',
-        'Salta': 'Salta', 'San Juan': 'San Juan', 'San Luis': 'San Luis',
-        'Santa Fé': 'Santa Fé', 'Santiago del Estero': 'Santiago del Estero',
-        'Tucumán': 'Tucumán',
-        # Armenia
-        'Lori': 'Lori', 'Yerevan': 'Yerevan', 'Širak': 'Širak',
-        # Australia
-        'Capital Region': 'Capital Region', 'New South Wales': 'New South Wales',
-        'Queensland': 'Queensland', 'South Australia': 'South Australia',
-        'Tasmania': 'Tasmania', 'Victoria': 'Victoria', 'West Australia': 'West Australia',
-        # Austria
-        'Kärnten': 'Kärnten', 'North Austria': 'North Austria', 'Salzburg': 'Salzburg',
-        'Steiermark': 'Steiermark', 'Tiroli': 'Tiroli', 'Wien': 'Wien',
-        # Azerbaijan
-        'Baki': 'Baki', 'Gäncä': 'Gäncä', 'Mingäçevir': 'Mingäçevir', 'Sumqayit': 'Sumqayit',
-        # China
-        'Anhui': 'Anhui', 'Chongqing': 'Chongqing', 'Fujian': 'Fujian', 'Gansu': 'Gansu',
-        'Guangdong': 'Guangdong', 'Guangxi': 'Guangxi', 'Guizhou': 'Guizhou',
-        'Hainan': 'Hainan', 'Hebei': 'Hebei', 'Heilongjiang': 'Heilongjiang',
-        'Henan': 'Henan', 'Hubei': 'Hubei', 'Hunan': 'Hunan',
-        'Inner Mongolia': 'Inner Mongolia', 'Jiangsu': 'Jiangsu', 'Jiangxi': 'Jiangxi',
-        'Jilin': 'Jilin', 'Liaoning': 'Liaoning', 'Ningxia': 'Ningxia',
-        'Peking': 'Peking', 'Qinghai': 'Qinghai', 'Shaanxi': 'Shaanxi',
-        'Shandong': 'Shandong', 'Shanghai': 'Shanghai', 'Shanxi': 'Shanxi',
-        'Sichuan': 'Sichuan', 'Tianjin': 'Tianjin', 'Tibet': 'Tibet',
-        'Xinxiang': 'Xinxiang', 'Yunnan': 'Yunnan', 'Zhejiang': 'Zhejiang',
-        # Brazil
-        'Acre': 'Acre', 'Alagoas': 'Alagoas', 'Amapá': 'Amapá', 'Amazonas': 'Amazonas',
-        'Bahia': 'Bahia', 'Ceará': 'Ceará', 'Distrito Federal': 'Distrito Federal',
-        'Espírito Santo': 'Espírito Santo', 'Goiás': 'Goiás', 'Maranhão': 'Maranhão',
-        'Mato Grosso': 'Mato Grosso', 'Mato Grosso do Sul': 'Mato Grosso do Sul',
-        'Minas Gerais': 'Minas Gerais', 'Paraíba': 'Paraíba', 'Paraná': 'Paraná',
-        'Pará': 'Pará', 'Pernambuco': 'Pernambuco', 'Piauí': 'Piauí',
-        'Rio de Janeiro': 'Rio de Janeiro', 'Rio Grande do Norte': 'Rio Grande do Norte',
-        'Rio Grande do Sul': 'Rio Grande do Sul', 'Rondônia': 'Rondônia',
-        'Roraima': 'Roraima', 'Santa Catarina': 'Santa Catarina',
-        'São Paulo': 'São Paulo', 'Sergipe': 'Sergipe', 'Tocantins': 'Tocantins',
-        # Canada
-        'Alberta': 'Alberta', 'British Colombia': 'British Colombia',
-        'Manitoba': 'Manitoba', 'Newfoundland': 'Newfoundland',
-        'Nova Scotia': 'Nova Scotia', 'Ontario': 'Ontario',
-        'Québec': 'Québec', 'Saskatchewan': 'Saskatchewan',
-        # United States
-        'Alabama': 'Alabama', 'Alaska': 'Alaska', 'Arizona': 'Arizona',
-        'Arkansas': 'Arkansas', 'California': 'California', 'Colorado': 'Colorado',
-        'Connecticut': 'Connecticut', 'District of Columbia': 'District of Columbia',
-        'Florida': 'Florida', 'Georgia': 'Georgia', 'Hawaii': 'Hawaii',
-        'Idaho': 'Idaho', 'Illinois': 'Illinois', 'Indiana': 'Indiana',
-        'Iowa': 'Iowa', 'Kansas': 'Kansas', 'Kentucky': 'Kentucky',
-        'Louisiana': 'Louisiana', 'Maryland': 'Maryland', 'Massachusetts': 'Massachusetts',
-        'Michigan': 'Michigan', 'Minnesota': 'Minnesota', 'Mississippi': 'Mississippi',
-        'Missouri': 'Missouri', 'Montana': 'Montana', 'Nebraska': 'Nebraska',
-        'Nevada': 'Nevada', 'New Hampshire': 'New Hampshire', 'New Jersey': 'New Jersey',
-        'New Mexico': 'New Mexico', 'New York': 'New York',
-        'North Carolina': 'North Carolina', 'North Dakota': 'North Dakota',
-        'Ohio': 'Ohio', 'Oklahoma': 'Oklahoma', 'Oregon': 'Oregon',
-        'Pennsylvania': 'Pennsylvania', 'Rhode Island': 'Rhode Island',
-        'South Carolina': 'South Carolina', 'South Dakota': 'South Dakota',
-        'Tennessee': 'Tennessee', 'Texas': 'Texas', 'Utah': 'Utah',
-        'Virginia': 'Virginia', 'Washington': 'Washington',
-        'West Virginia': 'West Virginia', 'Wisconsin': 'Wisconsin',
-        'Wyoming': 'Wyoming',
-        'nh': 'New Hampshire', 'hi': 'Hawaii', 'me': 'Maine',
-        'ri': 'Rhode Island', 'mt': 'Montana', 'de': 'Delaware',
-        'sd': 'South Dakota', 'nd': 'North Dakota', 'ak': 'Alaska',
-        'vt': 'Vermont', 'wy': 'Wyoming',
-        
-        # Canadian provinces and territories - abbreviations and full names
-        'on': 'Ontario', 'ontario': 'Ontario',
-        'bc': 'British Columbia', 'british columbia': 'British Columbia',
-        'ab': 'Alberta', 'alberta': 'Alberta',
-        'sk': 'Saskatchewan', 'saskatchewan': 'Saskatchewan',
-        'mb': 'Manitoba', 'manitoba': 'Manitoba',
-        'qc': 'Quebec', 'quebec': 'Quebec',
-        'nb': 'New Brunswick', 'new brunswick': 'New Brunswick',
-        'ns': 'Nova Scotia', 'nova scotia': 'Nova Scotia',
-        'pe': 'Prince Edward Island', 'prince edward island': 'Prince Edward Island',
-        'nl': 'Newfoundland and Labrador', 'newfoundland and labrador': 'Newfoundland and Labrador',
-        'yt': 'Yukon', 'yukon': 'Yukon',
-        'nt': 'Northwest Territories', 'northwest territories': 'Northwest Territories',
-        'nu': 'Nunavut', 'nunavut': 'Nunavut',
-        
-        # Chinese provinces and cities
-        'guangdong': 'Guangdong', 'guang dong': 'Guangdong', 'beijing': 'Beijing', 'shanghai': 'Shanghai',
-        'jiangsu': 'Jiangsu', 'zhejiang': 'Zhejiang', 'shandong': 'Shandong',
-        'henan': 'Henan', 'sichuan': 'Sichuan', 'hubei': 'Hubei',
-        'hunan': 'Hunan', 'fujian': 'Fujian', 'liaoning': 'Liaoning',
-        
-        # Pakistani provinces and major cities
-        'punjab': 'Punjab', 'sindh': 'Sindh', 'khyber pakhtunkhwa': 'Khyber Pakhtunkhwa',
-        'kpk': 'Khyber Pakhtunkhwa', 'balochistan': 'Balochistan', 'baluchistan': 'Balochistan',
-        'azad kashmir': 'Azad Kashmir', 'gilgit-baltistan': 'Gilgit-Baltistan',
-        'islamabad': 'Islamabad Capital Territory', 'karachi': 'Sindh', 'lahore': 'Punjab',
-        
-        # Indian states
-        'maharashtra': 'Maharashtra', 'delhi': 'Delhi', 'west bengal': 'West Bengal',
-        'tamil nadu': 'Tamil Nadu', 'karnataka': 'Karnataka', 'gujarat': 'Gujarat',
-        'rajasthan': 'Rajasthan', 'andhra pradesh': 'Andhra Pradesh', 'telangana': 'Telangana',
-        'kerala': 'Kerala', 'odisha': 'Odisha', 'bihar': 'Bihar', 'uttar pradesh': 'Uttar Pradesh'
-    }
-    
-    # Enhanced pattern matching for your specific case
-    # Pattern for: "City, State PostalCode, Country"
-    enhanced_patterns = [
-        # User's structured pattern with named groups for full addresses
-        r'^(?P<city>[A-Za-z\s]+),\s*(?P<state>[A-Za-z\s]+),\s*(?P<country>[A-Za-z\s]+)$',
-        
-        # UAE address pattern: "Office Number 266, B10, Youssef Zahra Building, Al Goze Third, Dubai, UAE"
-        r'(.*office\s+number\s+\d+.*?dubai.*?uae)(?:\s|$)',
-        # Dubai specific pattern: "Building name, Area, Dubai, UAE"
-        r'(.*building.*?dubai.*?uae)(?:\s|$)',
-        # UAE general pattern: "Address, Dubai, UAE" or "Address, Area, AE"
-        r'(.*?,\s*dubai\s*,\s*uae)(?:\s|$)',
-        r'(.*?,\s*[^,]+\s*,\s*ae)(?:\s|$)',
-        # Pakistani plot address pattern: "Plot#31, Ground Floor, I-11/3" (Islamabad sectors)
-        r'(plot\s*#?\d+.*?i-\d+/\d+)(?:\s|$)',
-        r'(.*?\bi-\d+/\d+\b.*)',
-        # Pakistani general pattern: "Address, Islamabad, Federal Capital"
-        r'(.*islamabad.*federal\s+capital)',
-        # Enhanced US-specific patterns for special cases
-        r'(washington),\s*(d\.?c\.?)\s*(us|usa|Us)\s*$',  # Washington, D.C. US (any case)
-        r'(washington),\s*(district\s+of\s+columbia)\s*(us|usa|Us)\s*$',  # Washington, District of Columbia US
-        r'(washington)\s*,\s*(d\.?c\.?)\s+(us|usa|Us)\s*$',  # Flexible spacing version
-        r'([^,]+?)\s*,\s*([A-Z]{2})\s+([A-Z]\d[A-Z]\s?\d[A-Z]\d)\s*,\s*(CA|CANADA)\s*$',
-        # US pattern: "City, State 12345, US" (5-digit ZIP) - Enhanced
-        r'([^,]+?)\s*,\s*([A-Za-z\s]+?)\s*(\d{5})\s*,\s*(US|USA)\s*$',
-        # US pattern with full state names: "San Francisco, California 94111, US"
-        r'([^,]+?)\s*,\s*(California|New York|Texas|Florida|Illinois|Pennsylvania|Ohio|Georgia|Michigan|North Carolina|New Jersey|Virginia|Washington|Arizona|Massachusetts|Tennessee|Indiana|Missouri|Maryland|Wisconsin|Colorado|Minnesota|South Carolina|Alabama|Louisiana|Kentucky|Oregon|Oklahoma|Connecticut|Iowa|Mississippi|Arkansas|Kansas|Utah|Nevada|New Mexico|West Virginia|Nebraska|Idaho|New Hampshire|Hawaii|Maine|Rhode Island|Montana|Delaware|South Dakota|North Dakota|Alaska|Vermont|Wyoming)\s*(\d{5})\s*,\s*(US|USA)\s*$',
-        # Chinese address pattern: "Room/Building info, District" - Split properly
-        r'(.*?)\s*,\s*([A-Za-z\s]*(?:District|district))\s*$',
-        # Pakistani pattern: "Lahore , Punjab 54000, PK" (with spaces)
-        r'([^,]+?)\s*,\s*([A-Za-z\s]+?)\s*(\d{5,6})\s*,\s*([A-Z]{2,3})\s*$',
-        # Chinese pattern: "Shen Zhen, GuangDong 518055, CN"
-        r'([^,]+?)\s*,\s*([A-Za-z\s]+?)\s*(\d{5,6})\s*,\s*([A-Z]{2,3})\s*$',
-        # Simple pattern without postal: "City, State, Country" 
-        r'([^,]+?)\s*,\s*([A-Za-z\s]+?)\s*,\s*([A-Z]{2,3})\s*$',
-        # Simple pattern: "City, Country" (no state)
-        r'([^,]+?)\s*,\s*([A-Z]{2,3})\s*$',
-        # Alternative pattern: "City State PostalCode, Country"
-        r'([A-Za-z\s]+?)\s+([A-Za-z\s]+?)\s+(\d{5,6})\s*,\s*([A-Z]{2,3})\s*$',
-        # Pattern without country code: "City, State PostalCode"
-        r'([^,]+?)\s*,\s*([A-Za-z\s]+?)\s*(\d{5,6})\s*$',
-        # Canadian province abbreviation pattern: "Toronto, ON" 
-        r'([^,]+?)\s*,\s*(ON|BC|AB|SK|MB|QC|NB|NS|PE|NL|YT|NT|NU)\s*$'
-    ]
-    
-    print(f"Trying enhanced patterns on text: '{text}'")
-    
-    # Special handling for complete UAE addresses
-    uae_complete_pattern = re.search(r'(.*?dubai.*?uae)', text, re.IGNORECASE | re.DOTALL)
-    if uae_complete_pattern:
-        complete_address = uae_complete_pattern.group(1).strip()
-        print(f"Found complete UAE address: {complete_address}")
-        
-        # Extract components from the complete address
-        if 'office number' in complete_address.lower():
-            street = complete_address
-            city = 'Dubai'
-            state = 'Dubai' 
-            country = 'United Arab Emirates'
-            print(f"UAE office address - Street: {street}, City: {city}, State: {state}, Country: {country}")
-            
-            # Return early with the UAE address
-            return AddressDetails(
-                full_address=full_address,
-                street=street,
-                city=city,
-                state=state,
-                mapped_state=None, # New field for the mapped state name
-                country=country
-            )
-    
-    # Special handling for Pakistani plot addresses with enhanced patterns
-    # Enhanced pattern to catch more variations: "Plot#31, Ground Floor, I-11/3"
-    pak_plot_patterns = [
-        r'(plot\s*#?\d+.*?(?:ground\s+floor|floor).*?i-\d+/\d+)', # Plot#31, Ground Floor, I-11/3
-        r'(plot\s*#?\d+.*?i-\d+/\d+)', # Plot#31, I-11/3
-        r'(.*?\bplot\s*#?\d+.*?i-\d+/\d+.*)', # Any text containing plot and I-11/3
-        r'(.*?\bi-\d+/\d+.*?plot\s*#?\d+.*)', # I-11/3, Plot#31 (reverse order)
-    ]
-    
-    for pattern in pak_plot_patterns:
-        pak_plot_match = re.search(pattern, text, re.IGNORECASE)
-        if pak_plot_match:
-            complete_address = pak_plot_match.group(1).strip()
-            print(f"Found Pakistani plot address with pattern '{pattern}': {complete_address}")
-            
-            # Extract plot number and sector for better street formatting
-            plot_match = re.search(r'plot\s*#?(\d+)', complete_address, re.IGNORECASE)
-            sector_match = re.search(r'\b(i-\d+/\d+)\b', complete_address, re.IGNORECASE)
-            floor_match = re.search(r'(ground\s+floor|\d+\w*\s+floor)', complete_address, re.IGNORECASE)
-            
-            # Build comprehensive street address
-            street_parts = []
-            if plot_match:
-                street_parts.append(f"Plot#{plot_match.group(1)}")
-            if floor_match:
-                street_parts.append(floor_match.group(1).title())
-            if sector_match:
-                street_parts.append(sector_match.group(1).upper())
-            
-            # Use the complete address as street, but cleaned up
-            street = ', '.join(street_parts) if street_parts else complete_address
-            city = 'Islamabad'
-            state = 'Islamabad Capital Territory'
-            country = 'Pakistan'
-            
-            print(f"Pakistani plot address - Street: {street}, City: {city}, State: {state}, Country: {country}")
-            
-            # Return early with the Pakistani address
-            return AddressDetails(
-                full_address=full_address,
-                street=street,
-                city=city,
-                state=state,
-                mapped_state=None, # New field for the mapped state name
-                country=country
-            )
-    
-    # Special handling for Islamabad sectors (I-11/3, etc.) - enhanced pattern
-    islamabad_sector_pattern = re.search(r'\bi-\d+/\d+\b', text, re.IGNORECASE)
-    if islamabad_sector_pattern:
-        print(f"Found Islamabad sector in text: {text}")
-        
-        # Extract more detailed street information
-        sector = islamabad_sector_pattern.group(0).upper()
-        
-        # Look for additional address components in the text
-        # Remove common non-address words but keep meaningful parts
-        clean_text = re.sub(r'\b(get\s+directions|primary|secondary|locations)\b', '', text, flags=re.IGNORECASE)
-        clean_text = clean_text.strip()
-        
-        # If we have a comprehensive address, use it as street
-        if len(clean_text) > len(sector) + 5:  # More than just the sector
-            street = clean_text
-        else:
-            # Just use the sector as the street
-            street = sector
-        
-        city = 'Islamabad'
-        state = 'Islamabad Capital Territory'
-        country = 'Pakistan'
-        print(f"Islamabad sector address - Street: {street}, City: {city}, State: {state}, Country: {country}")
-        
-        # Return early with the Islamabad address
-        return AddressDetails(
-            full_address=full_address,
-            street=street,
-            city=city,
-            state=state,
-            mapped_state=None, # New field for the mapped state name
-            country=country
-        )
-    
-    for i, pattern in enumerate(enhanced_patterns):
-        match = re.search(pattern, text, re.IGNORECASE)  # Add case-insensitive flag
-        if match:
-            print(f"Pattern {i+1} matched: {match.groups() if match.groups() else 'Named groups pattern'}")
-            
-            groups = match.groups()
-            
-            # Special handling for named groups pattern (first pattern)
-            if i == 0 and hasattr(match, 'groupdict'):
-                # Extract using named groups
-                city = match.groupdict().get('city', '').strip()
-                state = match.groupdict().get('state', '').strip()
-                country = match.groupdict().get('country', '').strip()
-                
-                if city and state and country:
-                    print(f"Named groups extraction - City: '{city}', State: '{state}', Country: '{country}'")
-                    
-                    # Apply state mappings if needed
-                    state_lower = state.lower().strip()
-                    if state_lower in state_mappings:
-                        state = state_mappings[state_lower]
-                    else:
-                        state = state.title()
-                    
-                    # Apply country mappings if needed
-                    country_mappings = {
-                        'us': 'United States', 'usa': 'United States',
-                        'uk': 'United Kingdom', 'gb': 'United Kingdom',
-                        'ca': 'Canada', 'au': 'Australia', 'de': 'Germany',
-                        'fr': 'France', 'it': 'Italy', 'es': 'Spain',
-                        'cn': 'China', 'jp': 'Japan', 'kr': 'South Korea',
-                        'in': 'India', 'pk': 'Pakistan'
-                    }
-                    
-                    country_lower = country.lower().strip()
-                    if country_lower in country_mappings:
-                        country = country_mappings[country_lower]
-                    else:
-                        country = country.title()
-                    
-                    print(f"Final named groups result - City: '{city}', State: '{state}', Country: '{country}'")
-                    break
-                else:
-                    # Fall through to regular pattern handling if named groups incomplete
-                    pass
-            
-            # Special handling for Chinese address pattern (room/building, district)
-            if len(groups) == 2 and 'district' in groups[1].lower():
-                potential_street = groups[0].strip()
-                potential_district = groups[1].strip()
-                
-                print(f"Chinese address pattern - Street: {potential_street}, District: {potential_district}")
-                
-                # Set street and city (district will be used for inference)
-                street = potential_street
-                city = potential_district  # This will be corrected by universal inference
-                
-                print(f"Initial assignment - Street: {street}, City: {city}")
-                break
-                
-            # Special handling for Washington D.C. patterns
-            elif len(groups) == 3 and groups[0].lower() == 'washington' and ('d.c' in groups[1].lower() or 'district' in groups[1].lower()):
-                city = 'Washington'
-                if 'd.c' in groups[1].lower():
-                    state = 'District of Columbia'
-                else:
-                    state = groups[1].strip()
-                country_code = groups[2].strip().upper()
-                
-                # Map country code to full name for Washington D.C.
-                if country_code.upper() in ['US', 'USA']:
-                    country = 'United States'
-                else:
-                    country = country_code
-                
-                print(f"Washington D.C. address - City: {city}, State: {state}, Country: {country}")
-                break
-                
-            elif len(groups) >= 4 and groups[3]:  # Has country (4 groups)
-                potential_city = groups[0].strip()
-                potential_state = groups[1].strip()
-                potential_postal = groups[2].strip() if len(groups) > 2 and groups[2] else None
-                potential_country = groups[3].strip()
-                
-                print(f"4-group match - City: {potential_city}, State: {potential_state}, Postal: {potential_postal}, Country: {potential_country}")
-                
-                # Enhanced US address handling for 4-group matches
-                if potential_country.upper() in ['US', 'USA'] and potential_postal and re.match(r'\d{5}', potential_postal):
-                    city = potential_city
-                    
-                    # Handle US state names and abbreviations
-                    state_lower = potential_state.lower().strip()
-                    if state_lower in state_mappings:
-                        state = state_mappings[state_lower]
-                    else:
-                        state = potential_state.title()  # Keep as-is if not in mappings
-                    
-                    # Preserve country code format
-                    country = potential_country.upper()
-                    print(f"US address matched - City: {city}, State: {state}, Country: {country}")
-                    break
-                
-                # Special handling for Canadian addresses with postal codes
-                if potential_country.upper() in ['CA', 'CANADA'] and re.match(r'[A-Z]\d[A-Z]\s?\d[A-Z]\d', potential_postal or ''):
-                    city = potential_city
-                    
-                    # Map Canadian province
-                    state_lower = potential_state.lower().strip()
-                    if state_lower in state_mappings:
-                        state = state_mappings[state_lower]
-                    else:
-                        state = potential_state.title()
-                    
-                    country = 'Canada'
-                    print(f"Canadian address - City: {city}, State: {state}, Country: {country}")
-                    break
-                
-                # Validate city (shouldn't be street address)
-                elif not any(indicator in potential_city.lower() for indicator in [
-                    '#', 'suite', 'floor', 'building', 'road', 'street', 'avenue'
-                ]):
-                    city = potential_city
-                    
-                    # Map state
-                    state_lower = potential_state.lower().strip()
-                    if state_lower in state_mappings:
-                        state = state_mappings[state_lower]
-                    else:
-                        state = potential_state.title()
-                    
-                    # Keep country code as-is instead of mapping to full name
-                    country = potential_country.upper()
-                    
-                    print(f"Final assignment - City: {city}, State: {state}, Country: {country}")
-                    break
-                    
-            elif len(groups) >= 3 and groups[2]:  # 3 groups (city, state, country without postal)
-                potential_city = groups[0].strip()
-                potential_state = groups[1].strip()
-                potential_country = groups[2].strip()
-                
-                print(f"3-group match - City: {potential_city}, State: {potential_state}, Country: {potential_country}")
-                
-                if not any(indicator in potential_city.lower() for indicator in [
-                    '#', 'suite', 'floor', 'building'
-                ]):
-                    city = potential_city
-                    
-                    # Map state
-                    state_lower = potential_state.lower().strip()
-                    if state_lower in state_mappings:
-                        state = state_mappings[state_lower]
-                    else:
-                        state = potential_state.title()
-                    
-                    # Keep country code as-is instead of mapping to full name
-                    country = potential_country.upper()
-                    
-                    print(f"Final assignment - City: {city}, State: {state}, Country: {country}")
-                    break
-                    
-            elif len(groups) >= 2:  # Simple city, country pattern (2 groups)
-                potential_city = groups[0].strip()
-                potential_country = groups[1].strip()
-                
-                print(f"2-group match - City: {potential_city}, Country: {potential_country}")
-                
-                if not any(indicator in potential_city.lower() for indicator in [
-                    '#', 'suite', 'floor', 'building'
-                ]):
-                    city = potential_city
-                    # Keep country code as-is instead of mapping to full name
-                    country = potential_country.upper()
-                    
-                    print(f"Final assignment - City: {city}, Country: {country}")
-                    break
-    
-    # PRIORITY 1: Enhanced country detection before fallback to street
-    print(f"Before country detection - City: {city}, State: {state}, Country: {country}")
-    if not country and not city and not state:
-        print(f"Running enhanced country detection for: '{text}'")
-        # Check if the input is primarily a country name
-        text_lower = text.lower().strip()
-        
-        # Direct country name mappings
-        country_name_mappings = {
-            'united states': 'United States',
-            'united states us': 'United States',
-            'united states usa': 'United States',
-            'washington d.c. us': 'United States',  # Special case for Washington D.C.
-            'washington, d.c. us': 'United States',
-            'washington, d.c.  us': 'United States',  # With extra spaces
-            'usa': 'United States',
-            'us': 'United States',
-            'pakistan': 'Pakistan',
-            'pakistan pk': 'Pakistan',
-            'china': 'China',
-            'china cn': 'China',
-            'united kingdom': 'United Kingdom',
-            'united kingdom uk': 'United Kingdom',
-            'uk': 'United Kingdom',
-            'canada': 'Canada',
-            'canada ca': 'Canada',
-            'australia': 'Australia',
-            'australia au': 'Australia',
-            'germany': 'Germany',
-            'france': 'France',
-            'italy': 'Italy',
-            'spain': 'Spain',
-            'japan': 'Japan',
-            'india': 'India',
-            'singapore': 'Singapore',
-            'malaysia': 'Malaysia',
-            'thailand': 'Thailand',
-            'brazil': 'Brazil',
-            'mexico': 'Mexico',
-            'netherlands': 'Netherlands',
-            'switzerland': 'Switzerland',
-            'sweden': 'Sweden',
-            'norway': 'Norway',
-            'denmark': 'Denmark',
-            'finland': 'Finland'
-        }
-        
-        # Check for direct country matches
-        for country_pattern, country_name in country_name_mappings.items():
-            if country_pattern in text_lower:
-                country = country_name
-                # Special handling for Washington D.C. patterns
-                if 'washington' in country_pattern and 'd.c' in country_pattern:
-                    city = 'Washington'
-                    state = 'District of Columbia'
-                # Use default city/state for other countries
-                elif country == 'United States':
-                    if not city:
-                        city = 'United States'
-                    state = None
-                elif country == 'Pakistan':
-                    if not city:
-                        city = 'Pakistan'
-                    state = None
-                elif country == 'China':
-                    if not city:
-                        city = 'China'
-                    state = None
-                else:
-                    if not city:
-                        city = country
-                    state = None
-                print(f"Detected primary country input: {country}")
-                break
-        
-        # Check for country codes in various formats
-        if not country:
-            country_code_patterns = {
-                'us': 'United States',
-                'usa': 'United States', 
-                'pk': 'Pakistan',
-                'cn': 'China',
-                'uk': 'United Kingdom',
-                'ca': 'Canada',
-                'au': 'Australia',
-                'de': 'Germany',
-                'fr': 'France',
-                'it': 'Italy',
-                'jp': 'Japan',
-                'kr': 'South Korea',
-                'in': 'India'
-            }
-            
-            for code, country_name in country_code_patterns.items():
-                if re.search(r'\b' + code + r'\b', text_lower):
-                    country = country_name
-                    city = country_name
-                    state = None
-                    print(f"Detected country from code '{code}': {country}")
-                    break
-    
-    # If pattern matching didn't work, use traditional parsing
-    if not city and not state and not country:
-        # Split address into parts
-        parts = re.split(r'[,;\n]+', text)
-        parts = [part.strip() for part in parts if part.strip()]
-        
-        # Try to identify country - keep original format
-        for i in range(len(parts) - 1, -1, -1):
-            part_lower = parts[i].lower().strip()
-            
-            # Check for 2-3 letter country codes and keep them as-is
-            if len(parts[i]) <= 3 and parts[i].upper() in ['PK', 'IN', 'BD', 'LK', 'US', 'UK', 'CA', 'AU', 'CN', 'UAE']:
-                country = parts[i].upper()
-                parts.pop(i)
-                break
-            elif len(parts[i]) <= 3 and parts[i].upper() in ['PK', 'IN', 'BD', 'LK', 'US', 'UK', 'CA', 'AU', 'CN', 'UAE']:
-                # Keep country code as-is instead of converting to full name
-                country = parts[i].upper()
-                parts.pop(i)
-                break
-        
-        # Infer country from city names if not found (only if no country code already present)
-        if not country and any(indicator in text.lower() for indicator in [
-            'lahore', 'karachi', 'islamabad', 'rawalpindi', 'faisalabad', 'multan', 'peshawar', 'quetta'
-        ]):
-            # Check if original text has PK code, if so use that
-            if 'PK' in text.upper() or ', PK' in text:
-                country = 'PK'
-            else:
-                country = 'Pakistan'
-        elif not country and any(indicator in text.lower() for indicator in [
-            'shenzhen', 'shen zhen', 'beijing', 'shanghai', 'guangzhou', 'hangzhou', 'nanjing', 'wuhan'
-        ]):
-            # Check if original text has CN code, if so use that
-            if 'CN' in text.upper() or ', CN' in text:
-                country = 'CN'
-            else:
-                country = 'China'
-        elif not country and any(indicator in text.lower() for indicator in [
-            'toronto', 'montreal', 'vancouver', 'calgary', 'edmonton', 'ottawa', 'winnipeg'
-        ]):
-            # Check if original text has CA code, if so use that
-            if 'CA' in text.upper() or ', CA' in text:
-                country = 'CA'
-            else:
-                country = 'Canada'
-        # Infer from postal code patterns
-        elif not country and re.search(r'[A-Z]\d[A-Z]\s?\d[A-Z]\d', text):  # Canadian postal code
-            # Check if original text has CA code
-            if 'CA' in text.upper() or ', CA' in text:
-                country = 'CA'
-            else:
-                country = 'Canada'
-        
-        # Try to identify state
-        for i in range(len(parts) - 1, -1, -1):
-            part_lower = parts[i].lower().strip()
-            
-            if part_lower in state_mappings:
-                state = state_mappings[part_lower]
-                parts.pop(i)
-                break
-            elif any(pak_state in part_lower for pak_state in [
-                'punjab', 'sindh', 'khyber', 'balochistan', 'azad kashmir'
-            ]):
-                state = part_lower.title()
-                parts.pop(i)
-                break
-        
-        # Try to identify city
-        for i in range(len(parts) - 1, -1, -1):
-            part = parts[i].strip()
-            
-            if (not re.match(r'^\d{5,6}$', part) and 
-                not any(indicator in part.lower() for indicator in [
-                    '#', 'suite', 'floor', 'building', 'road', 'street'
-                ])):
-                city = part
-                parts.pop(i)
-                break
-        
-        # Remaining parts as street
-        if parts:
-            street_parts = []
-            for part in parts:
-                if (any(indicator in part.lower() for indicator in [
-                    '#', 'suite', 'building', 'road', 'street', 'area', 'phase'
-                ]) or re.search(r'\d', part)):
-                    street_parts.append(part)
-            
-            if street_parts:
-                street = ', '.join(street_parts)
-            elif len(parts) == 1 and len(parts[0]) > 10:
-                street = parts[0]
-    
-    # Final state extraction attempt if still not found
-    if not state:
-        state_patterns = {
-            r'\b(punjab)\b': 'Punjab', r'\b(sindh)\b': 'Sindh',
-            r'\b(khyber pakhtunkhwa|kpk)\b': 'Khyber Pakhtunkhwa',
-            r'\b(balochistan|baluchistan)\b': 'Balochistan',
-            r'\b(guangdong|guang dong)\b': 'Guangdong', r'\b(beijing|bei jing)\b': 'Beijing',
-            r'\b(shanghai|shang hai)\b': 'Shanghai', r'\b(jiangsu|jiang su)\b': 'Jiangsu',
-            r'\b(california|ca)\b': 'California', r'\b(new york|ny)\b': 'New York',
-            r'\b(texas|tx)\b': 'Texas', r'\b(florida|fl)\b': 'Florida'
-        }
-        
-        for pattern, state_name in state_patterns.items():
-            if re.search(pattern, original_text, re.IGNORECASE):
-                state = state_name
-                break
-    
-    # City-to-state mapping for major cities if state not found
-    if not state and city:
-        city_to_state = {
-            # Pakistani cities
-            'lahore': 'Punjab', 'karachi': 'Sindh', 'islamabad': 'Islamabad Capital Territory',
-            'rawalpindi': 'Punjab', 'faisalabad': 'Punjab', 'multan': 'Punjab',
-            'peshawar': 'Khyber Pakhtunkhwa', 'quetta': 'Balochistan',
-            'hyderabad': 'Sindh', 'gujranwala': 'Punjab', 'sialkot': 'Punjab',
-            
-            # Canadian cities
-            'toronto': 'Ontario', 'montreal': 'Quebec', 'vancouver': 'British Columbia',
-            'calgary': 'Alberta', 'edmonton': 'Alberta', 'ottawa': 'Ontario',
-            'winnipeg': 'Manitoba', 'quebec city': 'Quebec', 'hamilton': 'Ontario',
-            'kitchener': 'Ontario', 'london': 'Ontario', 'halifax': 'Nova Scotia',
-            'victoria': 'British Columbia', 'saskatoon': 'Saskatchewan', 'regina': 'Saskatchewan',
-            'st. johns': 'Newfoundland and Labrador', 'fredericton': 'New Brunswick',
-            
-            # Chinese cities
-            'shenzhen': 'Guangdong', 'shen zhen': 'Guangdong', 'guangzhou': 'Guangdong',
-            'beijing': 'Beijing', 'shanghai': 'Shanghai', 'tianjin': 'Tianjin',
-            'chongqing': 'Chongqing', 'hangzhou': 'Zhejiang', 'nanjing': 'Jiangsu',
-            'wuhan': 'Hubei', 'chengdu': 'Sichuan', 'xian': 'Shaanxi',
-            'dalian': 'Liaoning', 'qingdao': 'Shandong', 'jinan': 'Shandong',
-            
-            # US cities  
-            'new york': 'New York', 'los angeles': 'California', 'chicago': 'Illinois',
-            'houston': 'Texas', 'phoenix': 'Arizona', 'philadelphia': 'Pennsylvania'
-        }
-        
-        city_lower = city.lower()
-        if city_lower in city_to_state:
-            state = city_to_state[city_lower]
-    
-    # UNIVERSAL LOCATION INFERENCE - Extract from any global city if missing components
-    if city and (not state or not country):
-        print(f"Starting universal inference for city: '{city}'")
-        
-        # Global city mappings for comprehensive extraction - preserve country codes
-        global_cities = {
-            # Pakistan - use PK
-            'lahore': ('PK', 'Punjab'), 'karachi': ('PK', 'Sindh'),
-            'islamabad': ('PK', 'Islamabad Capital Territory'), 'rawalpindi': ('PK', 'Punjab'),
-            'faisalabad': ('PK', 'Punjab'), 'multan': ('PK', 'Punjab'),
-            'peshawar': ('PK', 'Khyber Pakhtunkhwa'), 'quetta': ('PK', 'Balochistan'),
-            'hyderabad': ('PK', 'Sindh'), 'gujranwala': ('PK', 'Punjab'),
-            'sialkot': ('PK', 'Punjab'), 'bahawalpur': ('PK', 'Punjab'),
-            
-            # China - use CN - Enhanced with district mapping
-            'beijing': ('CN', 'Beijing'), 'shanghai': ('CN', 'Shanghai'),
-            'shenzhen': ('CN', 'Guangdong'), 'guangzhou': ('CN', 'Guangdong'),
-            'shen zhen': ('CN', 'Guangdong'), 'tianjin': ('CN', 'Tianjin'),
-            'wuhan': ('CN', 'Hubei'), 'chengdu': ('CN', 'Sichuan'),
-            'nanjing': ('CN', 'Jiangsu'), 'hangzhou': ('CN', 'Zhejiang'),
-            
-            # Beijing Districts - All map to Beijing
-            'chaoyang district': ('CN', 'Beijing'), 'chaoyang': ('CN', 'Beijing'),
-            'haidian district': ('CN', 'Beijing'), 'haidian': ('CN', 'Beijing'),
-            'dongcheng district': ('CN', 'Beijing'), 'dongcheng': ('CN', 'Beijing'),
-            'xicheng district': ('CN', 'Beijing'), 'xicheng': ('CN', 'Beijing'),
-            'fengtai district': ('CN', 'Beijing'), 'fengtai': ('CN', 'Beijing'),
-            'shijingshan district': ('CN', 'Beijing'), 'shijingshan': ('CN', 'Beijing'),
-            'mentougou district': ('CN', 'Beijing'), 'mentougou': ('CN', 'Beijing'),
-            'fangshan district': ('CN', 'Beijing'), 'fangshan': ('CN', 'Beijing'),
-            'tongzhou district': ('CN', 'Beijing'), 'tongzhou': ('CN', 'Beijing'),
-            'shunyi district': ('CN', 'Beijing'), 'shunyi': ('CN', 'Beijing'),
-            'changping district': ('CN', 'Beijing'), 'changping': ('CN', 'Beijing'),
-            'daxing district': ('CN', 'Beijing'), 'daxing': ('CN', 'Beijing'),
-            'huairou district': ('CN', 'Beijing'), 'huairou': ('CN', 'Beijing'),
-            'pinggu district': ('CN', 'Beijing'), 'pinggu': ('CN', 'Beijing'),
-            'miyun district': ('CN', 'Beijing'), 'miyun': ('CN', 'Beijing'),
-            'yanqing district': ('CN', 'Beijing'), 'yanqing': ('CN', 'Beijing'),
-            
-            # Shanghai Districts
-            'pudong district': ('CN', 'Shanghai'), 'pudong': ('CN', 'Shanghai'),
-            'huangpu district': ('CN', 'Shanghai'), 'huangpu': ('CN', 'Shanghai'),
-            'xuhui district': ('CN', 'Shanghai'), 'xuhui': ('CN', 'Shanghai'),
-            'changning district': ('CN', 'Shanghai'), 'changning': ('CN', 'Shanghai'),
-            'jing\'an district': ('CN', 'Shanghai'), 'jingan district': ('CN', 'Shanghai'),
-            'putuo district': ('CN', 'Shanghai'), 'putuo': ('CN', 'Shanghai'),
-            'hongkou district': ('CN', 'Shanghai'), 'hongkou': ('CN', 'Shanghai'),
-            'yangpu district': ('CN', 'Shanghai'), 'yangpu': ('CN', 'Shanghai'),
-            
-            # Guangdong Districts/Areas
-            'nanshan district': ('CN', 'Guangdong'), 'nanshan': ('CN', 'Guangdong'),
-            'futian district': ('CN', 'Guangdong'), 'futian': ('CN', 'Guangdong'),
-            'luohu district': ('CN', 'Guangdong'), 'luohu': ('CN', 'Guangdong'),
-            'yantian district': ('CN', 'Guangdong'), 'yantian': ('CN', 'Guangdong'),
-            'baoan district': ('CN', 'Guangdong'), 'baoan': ('CN', 'Guangdong'),
-            'longgang district': ('CN', 'Guangdong'), 'longgang': ('CN', 'Guangdong'),
-            
-            # India - use IN
-            'mumbai': ('IN', 'Maharashtra'), 'delhi': ('IN', 'Delhi'),
-            'bangalore': ('IN', 'Karnataka'), 'hyderabad': ('IN', 'Telangana'),
-            'chennai': ('IN', 'Tamil Nadu'), 'kolkata': ('IN', 'West Bengal'),
-            'pune': ('IN', 'Maharashtra'), 'ahmedabad': ('IN', 'Gujarat'),
-            
-            # United States - use US
-            'new york': ('US', 'New York'), 'los angeles': ('US', 'California'),
-            'chicago': ('US', 'Illinois'), 'houston': ('US', 'Texas'),
-            'phoenix': ('US', 'Arizona'), 'philadelphia': ('US', 'Pennsylvania'),
-            'san francisco': ('US', 'California'), 'seattle': ('US', 'Washington'),
-            'boston': ('US', 'Massachusetts'), 'denver': ('US', 'Colorado'),
-            
-            # Canada - use CA
-            'toronto': ('CA', 'Ontario'), 'montreal': ('CA', 'Quebec'),
-            'vancouver': ('CA', 'British Columbia'), 'calgary': ('CA', 'Alberta'),
-            'edmonton': ('CA', 'Alberta'), 'ottawa': ('CA', 'Ontario'),
-            'winnipeg': ('CA', 'Manitoba'), 'quebec city': ('CA', 'Quebec'),
-            'hamilton': ('CA', 'Ontario'), 'kitchener': ('CA', 'Ontario'),
-            'london': ('CA', 'Ontario'), 'halifax': ('CA', 'Nova Scotia'),
-            'victoria': ('CA', 'British Columbia'), 'saskatoon': ('CA', 'Saskatchewan'),
-            'regina': ('CA', 'Saskatchewan'), 'st. johns': ('CA', 'Newfoundland and Labrador'),
-            
-            # UK - use UK
-            'london': ('UK', 'England'), 'manchester': ('UK', 'England'),
-            'birmingham': ('UK', 'England'), 'glasgow': ('UK', 'Scotland'),
-            
-            # Australia - use AU
-            'sydney': ('AU', 'New South Wales'), 'melbourne': ('AU', 'Victoria'),
-            'brisbane': ('AU', 'Queensland'), 'perth': ('AU', 'Western Australia'),
-            
-            # Other major cities - use country codes
-            'tokyo': ('JP', 'Tokyo'), 'osaka': ('JP', 'Osaka'),
-            'seoul': ('KR', 'Seoul'), 'singapore': ('SG', 'Singapore'),
-            'dubai': ('UAE', 'Dubai'), 'abu dhabi': ('UAE', 'Abu Dhabi'),
-            'sharjah': ('UAE', 'Sharjah'), 'al fahidi': ('UAE', 'Dubai'),
-            'bur dubai': ('UAE', 'Dubai'), 'al goze': ('UAE', 'Dubai'),
-            'deira': ('UAE', 'Dubai'), 'jumeirah': ('UAE', 'Dubai'),
-            'bangkok': ('TH', 'Bangkok'),
-            'kuala lumpur': ('MY', 'Kuala Lumpur'), 'jakarta': ('ID', 'Jakarta'),
-            'manila': ('PH', 'Metro Manila'), 'taipei': ('TW', 'Taipei'),
-            'hong kong': ('HK', 'Hong Kong'), 'berlin': ('DE', 'Berlin'),
-            'paris': ('FR', 'Île-de-France'), 'madrid': ('ES', 'Madrid'),
-            'rome': ('IT', 'Lazio'), 'amsterdam': ('NL', 'North Holland'),
-            'zurich': ('CH', 'Zurich'), 'stockholm': ('SE', 'Stockholm'),
-            'oslo': ('NO', 'Oslo'), 'copenhagen': ('DK', 'Copenhagen'),
-            'vienna': ('AT', 'Vienna'), 'brussels': ('BE', 'Brussels'),
-            'dublin': ('IE', 'Dublin'), 'lisbon': ('PT', 'Lisbon'),
-            'athens': ('GR', 'Attica'), 'moscow': ('RU', 'Moscow'),
-            'istanbul': ('TR', 'Istanbul'), 'cairo': ('EG', 'Cairo'),
-            'riyadh': ('SA', 'Riyadh'), 'doha': ('QA', 'Doha'),
-            'tel aviv': ('IL', 'Tel Aviv'), 'johannesburg': ('ZA', 'Gauteng'),
-            'cape town': ('ZA', 'Western Cape'), 'lagos': ('NG', 'Lagos'),
-            'nairobi': ('KE', 'Nairobi'), 'sao paulo': ('BR', 'São Paulo'),
-            'rio de janeiro': ('BR', 'Rio de Janeiro'), 'buenos aires': ('AR', 'Buenos Aires'),
-            'mexico city': ('MX', 'Mexico City'), 'lima': ('PE', 'Lima'),
-            'santiago': ('CL', 'Santiago'), 'bogota': ('CO', 'Bogotá')
-        }
-        
-        # First try exact city match
-        city_key = city.lower().strip()
-        if city_key in global_cities:
-            inferred_country, inferred_state = global_cities[city_key]
-            
-            if not country:
-                country = inferred_country
-                print(f"✓ Inferred country from city '{city}': {country}")
-            
-            if not state:
-                state = inferred_state  
-                print(f"✓ Inferred state from city '{city}': {state}")
-        else:
-            # Try partial matching for district/area names within city string
-            print(f"Trying partial matching for: '{city}'")
-            for location_key, (loc_country, loc_state) in global_cities.items():
-                if (location_key in city_key or 
-                    any(word in city_key for word in location_key.split()) or
-                    # Special handling for Chinese addresses
-                    ('district' in city_key and location_key.replace(' district', '') in city_key)):
-                    
-                    if not country:
-                        country = loc_country
-                        print(f"✓ Inferred country from location pattern '{location_key}' in '{city}': {country}")
-                    
-                    if not state:
-                        state = loc_state
-                        print(f"✓ Inferred state from location pattern '{location_key}' in '{city}': {state}")
-                        
-                    # For Chinese districts, set the correct city name
-                    if 'district' in location_key and loc_country == 'CN':
-                        if loc_state == 'Beijing':
-                            city = 'Beijing'
-                            print(f"✓ Corrected city to: {city}")
-                        elif loc_state == 'Shanghai':
-                            city = 'Shanghai'
-                            print(f"✓ Corrected city to: {city}")
-                        elif loc_state == 'Guangdong':
-                            # For Guangdong, we need to be more specific
-                            if 'nanshan' in city_key or 'futian' in city_key or 'luohu' in city_key:
-                                city = 'Shenzhen'
-                                print(f"✓ Corrected city to: {city}")
-                    break
-            
-    # MANDATORY FALLBACK SYSTEM - Ensure NO null values
-    if not city or not state or not country:
-        print(f"\n=== MANDATORY FALLBACK SYSTEM ACTIVATED ===")
-        print(f"Current status - City: {city}, State: {state}, Country: {country}")
-        
-        # Step 1: Try to extract from secondary locations if available
-        if 'secondary_blocks' in locals() and secondary_blocks:
-            print(f"\n--- Trying secondary location blocks ---")
-            
-            for i, secondary_block in enumerate(secondary_blocks):
-                print(f"Processing secondary block {i+1}: {secondary_block[:100]}...")
-                
-                # Extract lines from secondary block
-                sec_lines = [line.strip() for line in secondary_block.split('\n') if line.strip()]
-                sec_filtered = []
-                
-                for line in sec_lines:
-                    if (line.lower() not in ['locations', 'primary', 'secondary', 'get directions'] and
-                        not line.startswith('Get ') and len(line) > 3):
-                        sec_filtered.append(line)
-                
-                # Look for location info in secondary block
-                for line in sec_filtered:
-                    if (any(country_code in line.upper() for country_code in ['PK', 'CN', 'IN', 'US', 'UK']) or
-                        'district' in line.lower() or
-                        any(city_name in line.lower() for city_name in [
-                            'lahore', 'karachi', 'islamabad', 'beijing', 'shanghai', 'shenzhen',
-                            'mumbai', 'delhi', 'new york', 'london', 'tokyo', 'sydney'
-                        ])):
-                        
-                        print(f"Found location info in secondary block: {line}")
-                        
-                        # Parse this secondary location
-                        sec_result = process_secondary_location(line)
-                        if sec_result:
-                            if not city and sec_result.get('city'):
-                                city = sec_result['city']
-                                print(f"Extracted city from secondary: {city}")
-                            if not state and sec_result.get('state'):
-                                state = sec_result['state']
-                                print(f"Extracted state from secondary: {state}")
-                            if not country and sec_result.get('country'):
-                                country = sec_result['country']
-                                print(f"Extracted country from secondary: {country}")
-                        break
-                
-                # If we found all components, stop
-                if city and state and country:
-                    break
-        
-        # Step 2: Try to extract from ANY location text in the original input
-        if not city or not state or not country:
-            print(f"\n--- Trying extraction from full text ---")
-            
-            # Look for any location patterns in the entire original text
-            location_patterns = [
-                r'([A-Za-z\s]+)(?:,\s*([A-Za-z\s]+))?\s*,\s*([A-Z]{2,3})\b',  # City, State, Country
-                r'([A-Za-z\s]+)\s+([A-Za-z\s]+)\s+(\d{5,6})\s*,\s*([A-Z]{2,3})',  # City State Postal Country
-                r'([A-Za-z\s]*District)(?:.*?([A-Za-z\s]+))?',  # District pattern
-                r'\b(Lahore|Karachi|Islamabad|Beijing|Shanghai|Shenzhen|Mumbai|Delhi|New York|London|Tokyo|Sydney)\b'  # Major cities
-            ]
-            
-            for pattern in location_patterns:
-                matches = re.finditer(pattern, original_text, re.IGNORECASE)
-                for match in matches:
-                    location_parts = [part.strip() for part in match.groups() if part and part.strip()]
-                    print(f"Found location pattern: {location_parts}")
-                    
-                    # Try to identify components
-                    for part in location_parts:
-                        part_lower = part.lower()
-                        
-                        # Check if it's a known city - Use local fallback cities
-                        fallback_cities = {
-                            'lahore': ('Pakistan', 'Punjab'), 'karachi': ('Pakistan', 'Sindh'),
-                            'islamabad': ('Pakistan', 'Islamabad Capital Territory'),
-                            'beijing': ('China', 'Beijing'), 'shanghai': ('China', 'Shanghai'),
-                            'shenzhen': ('China', 'Guangdong'), 'mumbai': ('India', 'Maharashtra'),
-                            'delhi': ('India', 'Delhi'), 'new york': ('United States', 'New York'),
-                            'london': ('United Kingdom', 'England'), 'tokyo': ('Japan', 'Tokyo'),
-                            'sydney': ('Australia', 'New South Wales'), 'paris': ('France', 'Île-de-France')
-                        }
-                        
-                        if not city and part_lower in fallback_cities:
-                            city = part
-                            inferred_country, inferred_state = fallback_cities[part_lower]
-                            if not country:
-                                country = inferred_country
-                            if not state:
-                                state = inferred_state
-                            print(f"Identified city from pattern: {city}")
-                        
-                        # Check if it's a country code
-                        elif not country and part.upper() in ['PK', 'CN', 'IN', 'US', 'UK', 'CA', 'AU']:
-                            if part.upper() == 'PK': country = 'Pakistan'
-                            elif part.upper() == 'CN': country = 'China'
-                            elif part.upper() == 'IN': country = 'India'
-                            elif part.upper() == 'US': country = 'United States'
-                            elif part.upper() == 'UK': country = 'United Kingdom'
-                            elif part.upper() == 'CA': country = 'Canada'
-                            elif part.upper() == 'AU': country = 'Australia'
-                            print(f"Identified country from code: {country}")
-        
-        # Step 3: Use intelligent defaults based on partial information
-        if not city or not state or not country:
-            print(f"\n--- Applying intelligent defaults ---")
-            
-            # If we have a country but missing city/state, use capital as default
-            if country and not city:
-                country_capitals = {
-                    'Pakistan': ('Islamabad', 'Islamabad Capital Territory'),
-                    'China': ('Beijing', 'Beijing'),
-                    'India': ('New Delhi', 'Delhi'),
-                    'United States': ('Washington', 'District of Columbia'),
-                    'United Kingdom': ('London', 'England'),
-                    'Canada': ('Ottawa', 'Ontario'),
-                    'Australia': ('Canberra', 'Australian Capital Territory')
-                }
-                
-                if country in country_capitals:
-                    default_city, default_state = country_capitals[country]
-                    if not city:
-                        city = default_city
-                        print(f"Applied default city for {country}: {city}")
-                    if not state:
-                        state = default_state
-                        print(f"Applied default state for {country}: {state}")
-            
-            # If we have city but missing country/state, infer from city
-            elif city and not country:
-                city_lower = city.lower()
-                if city_lower in global_cities:
-                    inferred_country, inferred_state = global_cities[city_lower]
-                    if not country:
-                        country = inferred_country
-                        print(f"Inferred country from city: {country}")
-                    if not state:
-                        state = inferred_state
-                        print(f"Inferred state from city: {state}")
-        
-    # UNIVERSAL EXTRACTION - Use universal extractor for any unresolved components
-    if not city or not state or not country:
-        print(f"\n=== UNIVERSAL EXTRACTION ACTIVATED ===")
-        print(f"Before universal extraction - City: {city}, State: {state}, Country: {country}")
-        
-        # Try universal extraction on original text
-        universal_result = universal_location_extractor(original_text)
-        
-        if not city and universal_result['city']:
-            city = universal_result['city']
-            print(f"Universal extractor found city: {city}")
-            
-        if not state and universal_result['state']:
-            state = universal_result['state']
-            print(f"Universal extractor found state: {state}")
-            
-        if not country and universal_result['country']:
-            country = universal_result['country']
-            print(f"Universal extractor found country: {country}")
-        
-        print(f"After universal extraction - City: {city}, State: {state}, Country: {country}")
-        print(f"=== END UNIVERSAL EXTRACTION ===")
     
     return AddressDetails(
         full_address=full_address,
         street=street,
-        city=city,
-        state=state,
-        mapped_state=None, # New field for the mapped state name
-        country=country
     )
 
 def clean_location_data(text: str) -> Optional[str]:
@@ -3870,9 +2714,6 @@ class CompanyDetails(BaseModel):
     headquarters: Optional[str] = None
     founded: Optional[str] = None
     locations: Optional[List[str]] = None
-    company_state: Optional[str] = None # New field for mapped state name
-    company_country: Optional[str] = None # New field for mapped country name
-    company_city: Optional[str] = None # New field for mapped city name
     raw_locations_data: Optional[str] = None  # New field for complete LinkedIn locations data
     unique_countries_count: Optional[int] = None
     countries_breakdown: Optional[Dict[str, int]] = None  # Detailed country breakdown with counts
@@ -3996,12 +2837,14 @@ async def scrape_company_details(url: str) -> CompanyDetails:
                         company_data['about_us'] = await about_elem.inner_text()
                         break
                 
+                #<a class="link-no-visited-state hover:no-underline" data-tracking-control-name="about_website" href="https://www.linkedin.com/redir/redirect?url=http%3A%2F%2Fwww%2Eccjk%2Ecom&amp;urlhash=InB9&amp;trk=about_website" target="_blank" rel="noopener" data-tracking-will-navigate="" aria-describedby="websiteLinkDescription">
                 # Extract company details
                 detail_selectors = {
                     'website': [
-                        '[data-test-id="about-us_website"]', 
+                        '[data-tracking-control-name="about_website"]',
+                        '[data-test-id="about-us__website"]',
+                        '[data-test-id="about-us_website"]',
                         '.org-about-us-company-module_website',
-                        'a[href*="http"]:not([href*="linkedin.com"])',
                         '.org-about-us-company-module__website a',
                         '.org-about-us-company-module__website'
                     ],
@@ -4046,34 +2889,14 @@ async def scrape_company_details(url: str) -> CompanyDetails:
                             if elem:
                                 text = await elem.inner_text()
                                 if text and text.strip():
-                                    # Special handling for website - extract URL from href if it's a link
-                                    if field == 'website' and elem.tag_name == 'a':
-                                        href = await elem.get_attribute('href')
-                                        if href and href.startswith('http'):
-                                            company_data[field] = href
-                                        else:
-                                            company_data[field] = clean_field_text(text)
+                                    # Clean field labels for specific fields
+                                    if field in ['website', 'industry', 'company_size', 'headquarters', 'founded']:
+                                        company_data[field] = clean_field_text(text)
                                     else:
-                                        # Clean field labels for specific fields
-                                        if field in ['industry', 'company_size', 'headquarters', 'founded']:
-                                            company_data[field] = clean_field_text(text)
-                                        else:
-                                            company_data[field] = text.strip()
+                                        company_data[field] = text.strip()
                                     break
                         except Exception as e:
                             continue
-                
-                # Additional fallback extraction for company details
-                if not company_data.get('website'):
-                    try:
-                        # Look for website in the main company info section
-                        website_elem = await page.query_selector('a[href*="http"]:not([href*="linkedin.com"]):not([href*="mailto:"]):not([href*="tel:"])')
-                        if website_elem:
-                            href = await website_elem.get_attribute('href')
-                            if href and href.startswith('http'):
-                                company_data['website'] = href
-                    except:
-                        pass
                 
                 if not company_data.get('industry'):
                     try:
@@ -4750,7 +3573,7 @@ async def scrape_company_details(url: str) -> CompanyDetails:
                     company_data['address'] = address_details
                     print(f"✓ Final address details: {address_details}")
                 else:
-                    print("✗ Failed to process address details with OpenAI")
+                    print("✗ Failed to process address details ")
             else:
                 print("✗ No primary location found - address will be null")
                 
@@ -4831,37 +3654,27 @@ async def scrape_company_details(url: str) -> CompanyDetails:
             # Debug: Print what was extracted
             print(f"Extracted data: {json.dumps(company_data, indent=2, default=str)}")
             
-            # Try to map a state from the primary location
-            if primary_location:
-                company_data['company_state'] = map_location_to_known_state(primary_location, KNOWN_STATES)
-                if company_data['company_state']:
-                    print(f"✓ Mapped company_state: {company_data['company_state']}")
-                else:
-                    print("✗ No company_state mapped from primary_location")
-            else:
-                company_data['company_state'] = None
-                print("✗ No primary_location available to map company_state")
 
             # Try to map a country from the primary location
             if primary_location:
-                company_data['company_country'] = map_location_to_known_country(primary_location, KNOWN_COUNTRIES)
-                if company_data['company_country']:
-                    print(f"✓ Mapped company_country: {company_data['company_country']}")
+                company_data['address'].country = map_location_to_known_country(primary_location, KNOWN_COUNTRIES)
+                if company_data['address'].country:
+                    print(f"✓ Mapped address country: {company_data['address'].country}")
                 else:
-                    print("✗ No company_country mapped from primary_location")
+                    print("✗ No address country mapped from primary_location")
             else:
-                company_data['company_country'] = None
-                print("✗ No primary_location available to map company_country")
+                # company_data['address']['country'] = None
+                print("✗ No primary_location available to map address country")
 
             # Try to map a city from the primary location
             if primary_location:
-                company_data['company_city'] = map_location_to_known_city(primary_location, KNOWN_CITIES)
-                if company_data['company_city']:
-                    print(f"✓ Mapped company_city: {company_data['company_city']}")
+                company_data['address'].city = map_location_to_known_city(primary_location, KNOWN_CITIES)
+                if company_data['address'].city:
+                    print(f"✓ Mapped company_city: {company_data['address'].city}")
                 else:
                     print("✗ No company_city mapped from primary_location")
             else:
-                company_data['company_city'] = None
+                # company_data['company_city'] = None
                 print("✗ No primary_location available to map company_city")
 
             # Debug: Print what was extracted
@@ -4870,9 +3683,9 @@ async def scrape_company_details(url: str) -> CompanyDetails:
             print(f"Debug: primary_location before mapping: {primary_location}")
             # Try to map a state from the primary location
             if primary_location:
-                company_data['company_state'] = map_location_to_known_state(primary_location, KNOWN_STATES)
-                if company_data['company_state']:
-                    print(f"✓ Mapped company_state: {company_data['company_state']}")
+                company_data['address'].state = map_location_to_known_state(primary_location, KNOWN_STATES)
+                if company_data['address'].state:
+                    print(f"✓ Mapped company_state: {company_data['address'].state}")
                 else:
                     print("✗ No company_state mapped from primary_location")
 
