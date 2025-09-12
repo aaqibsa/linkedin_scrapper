@@ -2705,7 +2705,6 @@ class CompanyDetails(BaseModel):
     followers: Optional[int] = None
     associated_members: Optional[int] = None
     about_us: Optional[str] = None
-    employees: Optional[List[Employee]] = None
     specialties: Optional[List[str]] = None
     website: Optional[str] = None
     industry: Optional[str] = None
@@ -3480,41 +3479,6 @@ async def scrape_company_details(url: str) -> CompanyDetails:
                         text = await employees_elem.inner_text()
                         company_data['associated_members'] = extract_int_from_text(text)
                         break
-            except:
-                pass
-            
-            # Extract employees (limited to first few)
-            try:
-                # Try to find people section
-                people_link = await page.query_selector('a[href*="/people/"]')
-                if people_link:
-                    people_url = await people_link.get_attribute('href')
-                    if people_url and not people_url.startswith('http'):
-                        people_url = f"https://www.linkedin.com{people_url}"
-                    await page.goto(people_url, wait_until='domcontentloaded', timeout=60000)
-                    try:
-                        await page.wait_for_selector('.org-people-profile-card', timeout=4000)
-                    except Exception:
-                        await page.wait_for_timeout(1500)
-                    employees = []
-                    employee_cards = await page.query_selector_all('.org-people-profile-card')
-                    for card in employee_cards[:5]:  # Limit to 5 employees
-                        emp = {}
-                        try:
-                            name_elem = await card.query_selector('.artdeco-entity-lockup__title')
-                            if name_elem:
-                                emp['name'] = await name_elem.inner_text()
-                            title_elem = await card.query_selector('.artdeco-entity-lockup__subtitle')
-                            if title_elem:
-                                emp['title'] = await title_elem.inner_text()
-                            profile_elem = await card.query_selector('a.app-aware-link')
-                            if profile_elem:
-                                emp['profile_url'] = await profile_elem.get_attribute('href')
-                            if emp:
-                                employees.append(emp)
-                        except:
-                            continue
-                    company_data['employees'] = employees
             except:
                 pass
             

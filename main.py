@@ -99,7 +99,6 @@ class CompanyDetails(BaseModel):
     followers: Optional[int] = None
     associated_members: Optional[int] = None
     about_us: Optional[str] = None
-    employees: Optional[List[Employee]] = None
     specialties: Optional[List[str]] = None
     website: Optional[str] = None
     industry: Optional[str] = None
