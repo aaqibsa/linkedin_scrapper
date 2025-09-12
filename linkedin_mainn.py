@@ -1192,9 +1192,11 @@ def process_address_details(text: str) -> Optional[AddressDetails]:
 
 def clean_location_data(text: str) -> Optional[str]:
     """Clean and validate location data using Python logic, returning only valid locations"""
-    if not text or len(text) < 3 or len(text) > 100:
+    if not text or len(text) < 3 or len(text) > 500:
         return None
     
+    text = re.sub(r'\n+', ', ', text)
+
     # Initial cleaning (preserves your original preprocessing)
     cleaned_text = clean_field_text(text)
     if not cleaned_text:
@@ -1227,50 +1229,6 @@ def clean_location_data(text: str) -> Optional[str]:
     if all(word in invalid_locations for word in words_only if word):
         return None
     
-    # Preserve original country codes - no conversion to full names
-    # This keeps formats like US, CN, PK, UAE as-is
-    
-    # Country mappings for common abbreviations
-    country_mappings = {
-        'usa': 'United States', 'us': 'United States',
-        'uk': 'United Kingdom', 'gb': 'United Kingdom',
-        'ca': 'Canada', 'au': 'Australia', 'de': 'Germany',
-        'fr': 'France', 'it': 'Italy', 'es': 'Spain',
-        'nl': 'Netherlands', 'ch': 'Switzerland', 'at': 'Austria',
-        'be': 'Belgium', 'se': 'Sweden', 'no': 'Norway',
-        'dk': 'Denmark', 'fi': 'Finland', 'ie': 'Ireland',
-        'pt': 'Portugal', 'gr': 'Greece', 'pl': 'Poland',
-        'cz': 'Czech Republic', 'hu': 'Hungary', 'sk': 'Slovakia',
-        'si': 'Slovenia', 'hr': 'Croatia', 'bg': 'Bulgaria',
-        'ro': 'Romania', 'ee': 'Estonia', 'lv': 'Latvia',
-        'lt': 'Lithuania', 'jp': 'Japan', 'kr': 'South Korea',
-        'cn': 'China', 'in': 'India', 'sg': 'Singapore',
-        'my': 'Malaysia', 'th': 'Thailand', 'ph': 'Philippines',
-        'id': 'Indonesia', 'vn': 'Vietnam', 'tw': 'Taiwan',
-        'hk': 'Hong Kong', 'nz': 'New Zealand', 'za': 'South Africa',
-        'br': 'Brazil', 'mx': 'Mexico', 'ar': 'Argentina',
-        'cl': 'Chile', 'co': 'Colombia', 'pe': 'Peru',
-        'pk': 'Pakistan', 'ae': 'United Arab Emirates', 'uae': 'United Arab Emirates',
-        'sa': 'Saudi Arabia', 'eg': 'Egypt', 'tr': 'Turkey',
-        'il': 'Israel', 'ru': 'Russia'
-    }
-    
-    # State abbreviation mappings (for US states)
-    state_mappings = {
-        'al': 'Alabama', 'ak': 'Alaska', 'az': 'Arizona', 'ar': 'Arkansas',
-        'ca': 'California', 'co': 'Colorado', 'ct': 'Connecticut', 'de': 'Delaware',
-        'fl': 'Florida', 'ga': 'Georgia', 'hi': 'Hawaii', 'id': 'Idaho',
-        'il': 'Illinois', 'in': 'Indiana', 'ia': 'Iowa', 'ks': 'Kansas',
-        'ky': 'Kentucky', 'la': 'Louisiana', 'me': 'Maine', 'md': 'Maryland',
-        'ma': 'Massachusetts', 'mi': 'Michigan', 'mn': 'Minnesota', 'ms': 'Mississippi',
-        'mo': 'Missouri', 'mt': 'Montana', 'ne': 'Nebraska', 'nv': 'Nevada',
-        'nh': 'New Hampshire', 'nj': 'New Jersey', 'nm': 'New Mexico', 'ny': 'New York',
-        'nc': 'North Carolina', 'nd': 'North Dakota', 'oh': 'Ohio', 'ok': 'Oklahoma',
-        'or': 'Oregon', 'pa': 'Pennsylvania', 'ri': 'Rhode Island', 'sc': 'South Carolina',
-        'sd': 'South Dakota', 'tn': 'Tennessee', 'tx': 'Texas', 'ut': 'Utah',
-        'vt': 'Vermont', 'va': 'Virginia', 'wa': 'Washington', 'wv': 'West Virginia',
-        'wi': 'Wisconsin', 'wy': 'Wyoming'
-    }
     
     # Split by common delimiters
     parts = re.split(r'[,;]', cleaned_text)
@@ -1279,101 +1237,12 @@ def clean_location_data(text: str) -> Optional[str]:
     # Process each part
     processed_parts = []
     for part in parts:
-        part_lower = part.lower().strip()
-        
-        # Expand country abbreviations
-        if part_lower in country_mappings:
-            processed_parts.append(country_mappings[part_lower])
-        # Expand state abbreviations (only if it looks like a US state)
-        elif (len(part) == 2 and part_lower in state_mappings and 
-              any('united states' in p.lower() or 'usa' in p.lower() or 'us' in p.lower() 
-                  for p in parts)):
-            processed_parts.append(state_mappings[part_lower])
-        else:
-            # Keep the original part but capitalize properly
-            processed_parts.append(part.title())
+        # Keep the original part but capitalize properly
+        processed_parts.append(part.title())
     
     # Reconstruct the location
     result = ', '.join(processed_parts)
     
-    # Validate that we have at least city-level information
-    # Make this more permissive - allow single word locations if they're known places
-    if ',' not in result and len(result.split()) < 2:
-        # Check if it's a known major city or country
-        single_word_lower = result.lower().strip()
-        major_places = [
-            'london', 'paris', 'berlin', 'madrid', 'rome', 'amsterdam', 'zurich', 'vienna',
-            'dubai', 'singapore', 'tokyo', 'seoul', 'beijing', 'shanghai', 'mumbai', 'delhi',
-            'karachi', 'lahore', 'islamabad', 'toronto', 'vancouver', 'montreal', 'sydney',
-            'melbourne', 'newyork', 'losangeles', 'chicago', 'boston', 'sanfrancisco',
-            'pakistan', 'india', 'china', 'japan', 'singapore', 'australia', 'canada',
-            'germany', 'france', 'italy', 'spain', 'netherlands', 'switzerland'
-        ]
-        
-        if single_word_lower not in major_places:
-            return None
-    
-    # Additional validation - must contain location indicators
-    location_indicators = [
-        'city', 'state', 'country', 'region', 'province', 'county',
-        'district', 'area', 'zone', 'territory', 'prefecture'
-    ]
-    
-    # Check if result contains known cities or countries
-    known_locations = [
-        # Major cities
-        'new york', 'los angeles', 'chicago', 'houston', 'phoenix', 'philadelphia',
-        'san antonio', 'san diego', 'dallas', 'san jose', 'austin', 'jacksonville',
-        'fort worth', 'columbus', 'charlotte', 'san francisco', 'indianapolis',
-        'seattle', 'denver', 'washington', 'boston', 'el paso', 'detroit',
-        'nashville', 'portland', 'oklahoma city', 'las vegas', 'louisville',
-        'baltimore', 'milwaukee', 'albuquerque', 'tucson', 'fresno', 'mesa',
-        'sacramento', 'atlanta', 'kansas city', 'colorado springs', 'miami',
-        'raleigh', 'omaha', 'long beach', 'virginia beach', 'oakland', 'minneapolis',
-        
-        # International cities
-        'london', 'paris', 'berlin', 'madrid', 'rome', 'amsterdam', 'vienna',
-        'zurich', 'geneva', 'brussels', 'stockholm', 'oslo', 'copenhagen',
-        'helsinki', 'dublin', 'lisbon', 'athens', 'warsaw', 'prague',
-        'budapest', 'zagreb', 'sofia', 'bucharest', 'tallinn', 'riga',
-        'vilnius', 'tokyo', 'osaka', 'seoul', 'beijing', 'shanghai',
-        'shenzhen', 'guangzhou', 'hong kong', 'singapore', 'mumbai',
-        'delhi', 'bangalore', 'chennai', 'hyderabad', 'pune', 'kolkata',
-        'sydney', 'melbourne', 'brisbane', 'perth', 'adelaide',
-        'auckland', 'wellington', 'johannesburg', 'cape town', 'durban',
-        'sao paulo', 'rio de janeiro', 'mexico city', 'guadalajara',
-        'monterrey', 'buenos aires', 'santiago', 'lima', 'bogota',
-        'caracas', 'quito', 'montevideo', 'asuncion',
-        
-        # Countries
-        'united states', 'united kingdom', 'canada', 'australia', 'germany',
-        'france', 'italy', 'spain', 'netherlands', 'switzerland', 'austria',
-        'belgium', 'sweden', 'norway', 'denmark', 'finland', 'ireland',
-        'portugal', 'greece', 'poland', 'czech republic', 'hungary',
-        'slovakia', 'slovenia', 'croatia', 'bulgaria', 'romania',
-        'estonia', 'latvia', 'lithuania', 'japan', 'south korea',
-        'china', 'india', 'singapore', 'malaysia', 'thailand',
-        'philippines', 'indonesia', 'vietnam', 'taiwan', 'hong kong',
-        'new zealand', 'south africa', 'brazil', 'mexico', 'argentina',
-        'chile', 'colombia', 'peru'
-    ]
-    
-    # Check if the result contains known locations OR has reasonable structure
-    result_lower = result.lower()
-    has_known_location = any(location in result_lower for location in known_locations)
-    
-    # Check if result has proper geographical structure (City, State/Province, Country)
-    has_geographic_structure = len(processed_parts) >= 2
-    
-    # Also accept if it contains common location indicators
-    has_location_indicators = any(indicator in result_lower for indicator in [
-        'street', 'road', 'avenue', 'boulevard', 'drive', 'building', 'tower',
-        'office', 'floor', 'suite', 'plaza', 'center', 'district', 'area'
-    ])
-    
-    # More permissive validation - accept if any of these conditions are met
-    if has_known_location or has_geographic_structure or has_location_indicators:
-        return result
     
     # Final check - if it looks like an address (contains numbers and letters)
     if re.search(r'\d+.*[a-zA-Z]|[a-zA-Z].*\d+', result):
@@ -2995,6 +2864,9 @@ async def scrape_company_details(url: str) -> CompanyDetails:
                 pass
             try:
                 location_selectors=[
+                    '.locations #address-0',
+                    '.locations #address-1',
+                    '.locations #address-2',
                     '[data-test-id="about-us__locations"]',
                     '.org-about-us-company-module__locations',
                     '.link-no-visited-state',
