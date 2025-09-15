@@ -2251,40 +2251,21 @@ def extract_countries_from_locations(locations: List[str]) -> Dict[str, int]:
     """
     
     # Comprehensive country mappings - following address parsing system requirements
-    country_mappings = {
-        # Country codes to full names - Enhanced with more mappings
-        'pk': 'Pakistan',
-        'ae': 'United Arab Emirates', 
-        
-    }
-    
+    country_mappings = {}
+    # Populate country_mappings from KNOWN_COUNTRIES (code -> full name)
+    for code, full_name in KNOWN_COUNTRIES.items():
+        country_mappings[code.lower()] = full_name
+        # Add common abbreviations/variants if not already covered (e.g., usa -> United States)
+        if code.lower() == 'us':
+            country_mappings['usa'] = full_name
+        elif code.lower() == 'gb':
+            country_mappings['uk'] = full_name
+        elif code.lower() == 'ae':
+            country_mappings['uae'] = full_name
+            
     # Known countries (full names) - comprehensive mappings as per system spec
-    known_countries = {
-        'pakistan', 'united arab emirates', 'uae', 'saudi arabia', 'egypt',
-        'united states', 'america', 'canada', 'australia', 'germany',
-        'france', 'italy', 'spain', 'japan', 'south korea', 'china', 
-        'india', 'singapore', 'malaysia', 'thailand', 'brazil', 'mexico',
-        'uk', 'united kingdom', 'england', 'britain', 'europe',
-        'argentina', 'chile', 'colombia', 'peru', 'netherlands',
-        'switzerland', 'austria', 'belgium', 'sweden', 'norway',
-        'denmark', 'finland', 'ireland', 'portugal', 'greece',
-        'poland', 'czech republic', 'hungary', 'slovakia', 'slovenia',
-        'croatia', 'bulgaria', 'romania', 'estonia', 'latvia',
-        'lithuania', 'indonesia', 'vietnam', 'taiwan', 'hong kong',
-        'new zealand', 'south africa', 'philippines', 'bangladesh',
-        'sri lanka', 'nepal', 'myanmar', 'cambodia', 'laos',
-        'turkey', 'israel', 'jordan', 'lebanon', 'syria', 'iraq',
-        'iran', 'afghanistan', 'kuwait', 'qatar', 'bahrain', 'oman',
-        'yemen', 'morocco', 'algeria', 'tunisia', 'libya', 'sudan',
-        'ethiopia', 'kenya', 'tanzania', 'uganda', 'rwanda', 'ghana',
-        'nigeria', 'ivory coast', 'senegal', 'mali', 'burkina faso',
-        'niger', 'chad', 'cameroon', 'gabon', 'congo', 
-        'democratic republic of congo', 'angola', 'namibia', 'botswana',
-        'zimbabwe', 'zambia', 'malawi', 'mozambique', 'madagascar',
-        'mauritius', 'seychelles', 'russia', 'ukraine', 'belarus',
-        'moldova', 'georgia', 'armenia', 'azerbaijan', 'kazakhstan',
-        'kyrgyzstan', 'tajikistan', 'turkmenistan', 'uzbekistan', 'mongolia'
-    }
+    known_countries = set(name.lower() for name in KNOWN_COUNTRIES.values())
+    known_countries.update(country_mappings.keys()) # Add country codes as well
     
     # City/state to country mappings - following Pakistani/Chinese address patterns
     location_to_country = {
