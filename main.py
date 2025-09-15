@@ -180,6 +180,57 @@ async def get_company_data_using_apollo(request: ApolloRequest):
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Error in Apollo scraper: {str(e)}")
 
+        
+class Address(BaseModel):
+    address_input: str
+    street: Optional[str] = None
+    city: Optional[str] = None
+    state: Optional[str] = None
+    country: Optional[str] = None
+@app.post("/extract_address/", response_model=Address)
+async def extract_address(address_input: str):
+    location = address_input
+    
+    # Initialize extracted components
+    extracted_city = None
+    extracted_state = None
+    extracted_country = None
+    street_parts = [] # To store parts of the address not identified as city, state, or country
+
+    # Try to extract country
+    extracted_country = map_location_to_known_country(location, KNOWN_COUNTRIES)
+
+    # Try to extract state
+    extracted_state = map_location_to_known_state(location, KNOWN_STATES)
+
+    # Try to extract city
+    extracted_city = map_location_to_known_city(location, KNOWN_CITIES)
+
+    # Simple approach for street - consider anything not identified as city, state, or country as street.
+    # This is a very basic implementation and might need refinement for complex addresses.
+    address_parts = [part.strip() for part in location.split(',')]
+    for part in address_parts:
+        is_city_or_state_or_country = False
+        if extracted_city and extracted_city.lower() in part.lower():
+            is_city_or_state_or_country = True
+        if extracted_state and extracted_state.lower() in part.lower():
+            is_city_or_state_or_country = True
+        if extracted_country and (extracted_country.lower() in part.lower() or any(code.lower() == part.lower() for code in KNOWN_COUNTRIES if KNOWN_COUNTRIES[code] == extracted_country)):
+            is_city_or_state_or_country = True
+        
+        if not is_city_or_state_or_country:
+            street_parts.append(part)
+    
+    extracted_street = ", ".join(street_parts).strip() if street_parts else None
+
+    return Address(
+        address_input=address_input,
+        street=extracted_street,
+        city=extracted_city,
+        state=extracted_state,
+        country=extracted_country
+    )
+
 
 # Root endpoint
 @app.get("/")
