@@ -3109,28 +3109,6 @@ async def scrape_company_details(url: str) -> CompanyDetails:
                     company_data['raw_locations_data'] = '\n\n---\n\n'.join(raw_location_texts)
                     print(f"Stored raw location data: {company_data['raw_locations_data'][:200]}...")
                     
-                    # Extract additional locations from raw data if main extraction missed them
-                    for raw_text in raw_location_texts:
-                        if raw_text and raw_text.strip():
-                            # Split by lines and process each line
-                            lines = raw_text.split('\n')
-                            for line in lines:
-                                line = line.strip()
-                                if line and len(line) > 2:
-                                    # Skip lines that are clearly not locations
-                                    skip_patterns = [
-                                        'see all', 'view all', 'show more', 'linkedin', 'company',
-                                        'follow', 'connect', 'about', 'employees', 'updates',
-                                        'posts', 'jobs', 'people', 'admin', 'insights'
-                                    ]
-                                    
-                                    if not any(pattern in line.lower() for pattern in skip_patterns):
-                                        # Use clean_location_data to validate and clean
-                                        cleaned_line = clean_location_data(line)
-                                        if cleaned_line and cleaned_line not in company_data['locations']:
-                                            company_data['locations'].append(cleaned_line)
-                                            print(f"Added location from raw data: {cleaned_line}")
-                    
                     # If we still don't have any locations, try a more aggressive approach
                     if not company_data['locations']:
                         print("No locations found yet, trying aggressive extraction...")
