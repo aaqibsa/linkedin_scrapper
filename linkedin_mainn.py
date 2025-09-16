@@ -2847,18 +2847,19 @@ async def scrape_company_details(url: str) -> CompanyDetails:
                     '.locations #address-0',
                     '.locations #address-1',
                     '.locations #address-2',
-                    '[data-test-id="about-us__locations"]',
-                    '.org-about-us-company-module__locations',
-                    '.link-no-visited-state',
-                    '.org-about-us-company-module__location',
-                    '.org-about-us-company-module__location-text',
-                    '.org-about-us-company-module__location-item'
+                    '[data-test-id="about-us__locations"]'
                 ]
+
+                # Selectors specifically for country counting (should not affect main address extraction)
+                country_only_location_selectors = [
+                    '.locations li'
+                ]
+
                 company_data['locations']=[]
                 raw_location_texts = []  # Store raw location data for the new field
                 
                 # Debug: Print what we're looking for
-                print(f"Looking for locations with selectors: {location_selectors}")
+                print(f"Looking for main locations with selectors: {location_selectors}")
                 
                 for selector in location_selectors:
                     location_elems=await page.query_selector_all(selector)
@@ -2871,7 +2872,7 @@ async def scrape_company_details(url: str) -> CompanyDetails:
                                 href = await el.get_attribute('href')
                                 tag_name = await el.get_attribute('tagName')
                                 
-                                print(f"Location element - text: '{text}', href: '{href}', tag: {tag_name}")
+                                print(f"Main location element - text: '{text}', href: '{href}', tag: {tag_name}")
                                 
                                 # Store raw location text for the new field
                                 if text and text not in raw_location_texts:
@@ -3396,28 +3397,59 @@ async def scrape_company_details(url: str) -> CompanyDetails:
             print("=== End Address Debug ===")
             
             # Calculate unique countries count from processed locations with detailed reporting
-            if company_data.get('locations') and len(company_data['locations']) > 0:
-                print(f"Calculating unique countries from {len(company_data['locations'])} processed locations...")
-                for i, location in enumerate(company_data['locations'], 1):
-                    print(f"  Location {i}: {location}")
+            if company_data.get('locations') or country_only_location_selectors: # Check both sources
+                # Aggregate all locations relevant for country counting
+                all_locations_for_country_counting = []
                 
-                # Extract countries and get detailed breakdown from processed locations
-                countries_found = extract_countries_from_locations(company_data['locations'])
-                
-                if countries_found:
-                    # Set unique countries count as the total number of different countries
-                    company_data['unique_countries_count'] = len(countries_found)
-                    print(f"✓ Found {len(countries_found)} unique countries:")
-                    for country, count in countries_found.items():
-                        print(f"  - {country}: {count} location(s)")
+                # Add cleaned locations from company_data['locations'] (if any)
+                if company_data.get('locations'):
+                    for loc in company_data['locations']:
+                        cleaned = clean_location_data(loc)
+                        if cleaned and cleaned not in all_locations_for_country_counting:
+                            all_locations_for_country_counting.append(cleaned)
+                            
+                # Add locations from country_only_location_selectors
+                for selector in country_only_location_selectors:
+                    country_elems = await page.query_selector_all(selector)
+                    for el in country_elems:
+                        text = (await el.inner_text()).strip()
+                        if text:
+                            cleaned_text = clean_location_data(text)
+                            if cleaned_text and cleaned_text not in all_locations_for_country_counting:
+                                all_locations_for_country_counting.append(cleaned_text)
+                                print(f"Added country-only location from selector '{selector}': {cleaned_text}")
+                                
+                if all_locations_for_country_counting:
+                    print(f"Calculating unique countries from {len(all_locations_for_country_counting)} aggregated locations...")
+                    for i, loc in enumerate(all_locations_for_country_counting, 1):
+                        print(f"  Country Counting Location {i}: {loc}")
                     
-                    # Add a detailed countries breakdown field
-                    company_data['countries_breakdown'] = countries_found
-                    print(f"✓ Countries breakdown: {countries_found}")
-                    print(f"✓ Final unique_countries_count: {company_data['unique_countries_count']}")
+                    # Extract countries and get detailed breakdown from aggregated locations
+                    countries_found = extract_countries_from_locations(all_locations_for_country_counting)
+                    
+                    if countries_found:
+                        # Set unique countries count as the total number of different countries
+                        company_data['unique_countries_count'] = len(countries_found)
+                        print(f"✓ Found {len(countries_found)} unique countries:")
+                        for country, count in countries_found.items():
+                            print(f"  - {country}: {count} location(s)")
+                        
+                        # Add a detailed countries breakdown field
+                        company_data['countries_breakdown'] = countries_found
+                        print(f"✓ Countries breakdown: {countries_found}")
+                        print(f"✓ Final unique_countries_count: {company_data['unique_countries_count']}")
+                    else:
+                        company_data['unique_countries_count'] = 0
+                        company_data['countries_breakdown'] = {}
+                        print("✗ No countries found from aggregated locations - unique countries count set to 0")
+                else:
+                    company_data['unique_countries_count'] = 0
+                    company_data['countries_breakdown'] = {}
+                    print("✗ No aggregated locations found for country counting - unique countries count set to 0")
             else:
                 company_data['unique_countries_count'] = 0
-                print("✗ No processed locations found - unique countries count set to 0")
+                company_data['countries_breakdown'] = {}
+                print("✗ No initial locations or country-only selectors provided - unique countries count set to 0")
             
             # AI Industry Classification with Priority on Industry Field
             try:
