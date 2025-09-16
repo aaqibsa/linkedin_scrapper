@@ -349,9 +349,9 @@ def classify_industry_by_field(industry: str, description: str = None, about_us:
             print(f"Direct mapping: '{industry}' -> '{mapped_type}'")
             return validate_industry_type(mapped_type)
     
-    # Fallback to keyword-based classification
-    print(f"Using keyword-based classification for industry: '{industry}'")
-    return classify_company_industry(description, about_us, specialties)
+    # If direct mapping failed or industry was not provided, return General
+    print(f"Direct mapping failed or no industry provided. Returning 'General'.")
+    return "General"
 
 def classify_company_industry(description: str, about_us: str = None, specialties: List[str] = None) -> str:
     """
