@@ -1242,7 +1242,7 @@ def clean_location_data(text: str) -> Optional[str]:
     
     
     # Final check - if it looks like an address (contains numbers and letters)
-    if re.search(r'\d+.*[a-zA-Z]|[a-zA-Z].*\d+', result):
+    if result:
         return result
     
     return None
@@ -2736,7 +2736,11 @@ async def scrape_company_details(url: str) -> CompanyDetails:
                                 text = await elem.inner_text()
                                 if text and text.strip():
                                     # Clean field labels for specific fields
-                                    if field in ['website', 'industry', 'company_size', 'headquarters', 'founded']:
+                                    if field == 'company_size':
+                                        # Remove "Company size" label and newline, then strip whitespace
+                                        cleaned_size = re.sub(r'company size\s*\n', '', text, flags=re.IGNORECASE).strip()
+                                        company_data[field] = cleaned_size
+                                    elif field in ['website', 'industry', 'headquarters', 'founded']:
                                         company_data[field] = clean_field_text(text)
                                     else:
                                         company_data[field] = text.strip()
@@ -2799,32 +2803,9 @@ async def scrape_company_details(url: str) -> CompanyDetails:
                         pass
                 
                 if not company_data.get('founded'):
-                    print("No founded date found with primary selectors, trying fallback...")
-                    try:
-                        # Look for founded date in different sections
-                        founded_selectors = [
-                            '.org-top-card-summary-info-list__info-item',
-                            '.org-about-company-module__founded',
-                            '.org-about-us-company-module__founded',
-                            '.org-about-us-company-module__founded-year',
-                            '.org-top-card-summary__info-list .org-top-card-summary-info-list__info-item',
-                            '.org-about-us-company-module__founded-date',
-                            '.org-about-us-company-module__founded-date-text'
-                        ]
-                        for selector in founded_selectors:
-                            elem = await page.query_selector(selector)
-                            if elem:
-                                text = await elem.inner_text()
-                                print(f"Fallback founded selector '{selector}' found text: '{text}'")
-                                if text and any(word in text.lower() for word in ['founded', 'established', 'since', 'year', 'started']):
-                                    cleaned_text = clean_field_text(text)
-                                    if cleaned_text:
-                                        company_data['founded'] = cleaned_text
-                                        print(f"Added founded date: {cleaned_text}")
-                                        break
-                    except Exception as e:
-                        print(f"Error in fallback founded extraction: {e}")
-                        pass
+                    # No founded date found with primary selectors, set to None as no fallback is desired
+                    company_data['founded'] = None
+                    print("No founded date found with primary selectors, fallbacks disabled. Setting 'founded' to None.")
                 
                 # Extract specialties
                 try:
@@ -2929,108 +2910,10 @@ async def scrape_company_details(url: str) -> CompanyDetails:
                                 continue
                 
                 print('final locations:',company_data['locations'])
-                # If no locations found, try alternative approach with the clean function
-                if not company_data['locations']:
-                    print("No locations found with primary selectors, trying fallback...")
-                    try:
-                        # Look for location information in the main company info
-                        location_info_selectors = [
-                            '.org-top-card-summary-info-list__info-item',
-                            '.org-about-us-company-module__location-info',
-                            '.org-about-us-company-module__location-details',
-                            '.org-top-card-summary__info-list .org-top-card-summary-info-list__info-item',
-                            '.org-about-us-company-module__location',
-                            '.org-about-us-company-module__location-item'
-                        ]
-                        for selector in location_info_selectors:
-                            elem = await page.query_selector(selector)
-                            if elem:
-                                text = await elem.inner_text()
-                                print(f"Fallback location selector '{selector}' found text: '{text}'")
-                                
-                                # Store raw location text for the new field
-                                if text and text not in raw_location_texts:
-                                    raw_location_texts.append(text)
-                                
-                                # Only accept text that clearly looks like a location
-                                if text and any(word in text.lower() for word in ['headquarters', 'location', 'address', 'city', 'country', 'district', 'province', 'state']):
-                                    # Extract only the location part, not the label
-                                    lines = text.split('\n')
-                                    for line in lines:
-                                        line = line.strip()
-                                        if line:
-                                            # Use the clean_location_data function
-                                            cleaned_text = clean_location_data(line)
-                                            if cleaned_text and cleaned_text not in company_data['locations']:
-                                                company_data['locations'].append(cleaned_text)
-                                                print(f"Added fallback location: {cleaned_text}")
-                                                break
-                                    if company_data['locations']:
-                                        break
-                    except Exception as e:
-                        print(f"Error in fallback location extraction: {e}")
-                        pass
-                
-                # Comprehensive fallback: Look for any text that might contain company info
-                if not company_data.get('founded') or not company_data['locations']:
-                    print("Trying comprehensive fallback for company info...")
-                    try:
-                        # Look at the main company info section
-                        main_info_selectors = [
-                            '.org-top-card-summary__info-list',
-                            '.org-about-us-company-module',
-                            '.org-top-card-summary-info-list'
-                        ]
-                        
-                        for selector in main_info_selectors:
-                            info_container = await page.query_selector(selector)
-                            if info_container:
-                                # Get all text from this container
-                                container_text = await info_container.inner_text()
-                                print(f"Container '{selector}' text: '{container_text}'")
-                                
-                                # Look for founded date patterns
-                                if not company_data.get('founded'):
-                                    founded_patterns = [
-                        r'founded\s*:?\s*(\d{4})',
-                        r'established\s*:?\s*(\d{4})',
-                        r'since\s*:?\s*(\d{4})',
-                        r'started\s*:?\s*(\d{4})',
-                        r'(\d{4})\s*[-–]\s*founded',
-                        r'(\d{4})\s*[-–]\s*established'
-                    ]
-                                    for pattern in founded_patterns:
-                                        match = re.search(pattern, container_text, re.IGNORECASE)
-                                        if match:
-                                            company_data['founded'] = match.group(1)
-                                            print(f"Found founded date with pattern '{pattern}': {match.group(1)}")
-                                            break
-                                
-                                # Look for location patterns with the clean function
-                                if not company_data['locations']:
-                                    # Store raw container text for the new field
-                                    if container_text and container_text not in raw_location_texts:
-                                        raw_location_texts.append(container_text)
-                                    
-                                    # Split by common separators and look for location-like text
-                                    lines = container_text.split('\n')
-                                    for line in lines:
-                                        line = line.strip()
-                                        if line:
-                                            # Use the clean_location_data function
-                                            cleaned_line = clean_location_data(line)
-                                            if cleaned_line and cleaned_line not in company_data['locations']:
-                                                company_data['locations'].append(cleaned_line)
-                                                print(f"Added location from comprehensive search: {cleaned_line}")
-                                
-                                break
-                    except Exception as e:
-                        print(f"Error in comprehensive fallback: {e}")
-                        pass
-                
+            
                 # Last resort: Analyze the entire page content for company information
-                if not company_data.get('founded') or not company_data['locations']:
-                    print("Last resort: Analyzing entire page content...")
+                if not company_data.get('founded'): # Modified condition to only check for founded date
+                    print("Last resort: Analyzing entire page content for founded date...")
                     try:
                         # Get the entire page content
                         page_content = await page.content()
@@ -3067,208 +2950,13 @@ async def scrape_company_details(url: str) -> CompanyDetails:
                                     if company_data.get('founded'):
                                         break
                         
-                        # Look for locations in the entire page with the clean function
-                        if not company_data['locations']:
-                            # Look for location patterns in the page content
-                            location_patterns = [
-                                r'([A-Z][a-z]+(?:\s+[A-Z][a-z]+)*,\s*[A-Z][a-z]+(?:\s+[A-Z][a-z]+)*)',
-                                r'headquarters[:\s]+([^,\n]+)',
-                                r'location[:\s]+([^,\n]+)',
-                                r'address[:\s]+([^,\n]+)',
-                                r'based\s+in\s+([^,\n]+)',
-                                r'located\s+in\s+([^,\n]+)'
-                            ]
-                            
-                            for pattern in location_patterns:
-                                matches = re.findall(pattern, page_content, re.IGNORECASE)
-                                for match in matches:
-                                    if isinstance(match, tuple):
-                                        location_text = ', '.join(match)
-                                    else:
-                                        location_text = match
-                                    
-                                    # Use the clean_location_data function
-                                    cleaned_location = clean_location_data(location_text)
-                                    if cleaned_location and cleaned_location not in company_data['locations']:
-                                        company_data['locations'].append(cleaned_location)
-                                        print(f"Found location with pattern '{pattern}': {cleaned_location}")
-                                
-                                if company_data['locations']:
-                                    break
-                    
+                        # The locations fallback from the entire page content is removed as per user request.
+                        
                     except Exception as e:
-                        print(f"Error in last resort extraction: {e}")
+                        print(f"Error in last resort founded date extraction: {e}")
                         pass
                 
-                # Enhanced location processing - Ensure all location data is captured
-                # Process raw location texts to extract all possible locations
-                if raw_location_texts:
-                    print(f"Processing {len(raw_location_texts)} raw location texts for final extraction...")
-                    
-                    # Store complete raw data
-                    company_data['raw_locations_data'] = '\n\n---\n\n'.join(raw_location_texts)
-                    print(f"Stored raw location data: {company_data['raw_locations_data'][:200]}...")
-                    
-                    # If we still don't have any locations, try a more aggressive approach
-                    if not company_data['locations']:
-                        print("No locations found yet, trying aggressive extraction...")
-                        # Look for any text that contains city/country patterns
-                        combined_text = ' '.join(raw_location_texts)
-                        
-                        # Extract potential location patterns
-                        location_patterns = [
-                            r'([A-Za-z\s]+,\s*[A-Za-z\s]+,\s*[A-Z]{2,3})',  # City, State, Country
-                            r'([A-Za-z\s]+,\s*[A-Z]{2,3})',  # City, Country
-                            r'([A-Za-z\s]+,\s*[A-Za-z\s]+)',  # City, State/Country
-                        ]
-                        
-                        for pattern in location_patterns:
-                            matches = re.findall(pattern, combined_text)
-                            for match in matches:
-                                if isinstance(match, str) and len(match) > 3:
-                                    cleaned_match = clean_location_data(match)
-                                    if cleaned_match and cleaned_match not in company_data['locations']:
-                                        company_data['locations'].append(cleaned_match)
-                                        print(f"Added location via pattern matching: {cleaned_match}")
-                                        
-                            if company_data['locations']:  # Break if we found locations
-                                break
-                else:
-                    company_data['raw_locations_data'] = None
-                    
-                # Additional aggressive location extraction methods
-                if not company_data['locations']:
-                    print("Trying aggressive location search methods...")
-                    
-                    # Method 1: Search for any text that looks like locations in the page
-                    try:
-                        # Get all text elements that might contain location info
-                        all_text_elements = await page.query_selector_all('div, span, p, li')
-                        
-                        for element in all_text_elements:
-                            try:
-                                text = await element.inner_text()
-                                if text and len(text.strip()) > 2:
-                                    text = text.strip()
-                                    
-                                    # Store raw text for debugging
-                                    if text not in raw_location_texts:
-                                        raw_location_texts.append(text)
-                                    
-                                    # Look for patterns that suggest location data
-                                    location_keywords = [
-                                        'headquarters', 'office', 'location', 'address', 'based in',
-                                        'city', 'country', 'street', 'avenue', 'road', 'building',
-                                        'floor', 'suite', 'district', 'region', 'province', 'state'
-                                    ]
-                                    
-                                    # Country codes and names
-                                    country_indicators = [
-                                        'us', 'usa', 'uk', 'ca', 'canada', 'au', 'australia',
-                                        'pk', 'pakistan', 'in', 'india', 'cn', 'china', 'jp', 'japan',
-                                        'ae', 'uae', 'dubai', 'sg', 'singapore', 'de', 'germany',
-                                        'fr', 'france', 'it', 'italy', 'es', 'spain', 'br', 'brazil'
-                                    ]
-                                    
-                                    # Check if text contains location indicators
-                                    text_lower = text.lower()
-                                    has_location_keyword = any(keyword in text_lower for keyword in location_keywords)
-                                    has_country_indicator = any(country in text_lower for country in country_indicators)
-                                    has_comma_structure = ',' in text and len(text.split(',')) >= 2
-                                    
-                                    if has_location_keyword or has_country_indicator or has_comma_structure:
-                                        # Try to clean this as a location
-                                        potential_location = text
-                                        
-                                        # Remove common prefixes
-                                        prefixes_to_remove = [
-                                            'headquarters:', 'hq:', 'location:', 'address:', 'office:',
-                                            'based in:', 'located in:', 'offices in:', 'presence in:'
-                                        ]
-                                        
-                                        for prefix in prefixes_to_remove:
-                                            if potential_location.lower().startswith(prefix):
-                                                potential_location = potential_location[len(prefix):].strip()
-                                        
-                                        # Try to extract location using a more lenient approach
-                                        if potential_location and len(potential_location) > 3:
-                                            # Split by newlines and process each line
-                                            lines = potential_location.split('\n')
-                                            for line in lines:
-                                                line = line.strip()
-                                                if line and len(line) > 3:
-                                                    # More lenient location validation
-                                                    if ((',' in line and len(line.split(',')) >= 2) or 
-                                                        any(country in line.lower() for country in country_indicators) or
-                                                        any(keyword in line.lower() for keyword in ['street', 'road', 'avenue', 'building', 'floor', 'suite'])):
-                                                        
-                                                        # Try to clean this line
-                                                        cleaned_location = clean_location_data(line)
-                                                        if cleaned_location and cleaned_location not in company_data['locations']:
-                                                            company_data['locations'].append(cleaned_location)
-                                                            print(f"Added location via aggressive search: {cleaned_location}")
-                                                        elif not cleaned_location and line and line not in company_data['locations']:
-                                                            # If clean_location_data rejected it, try a minimal cleanup
-                                                            minimal_clean = line.strip()
-                                                            # Remove obvious navigation text
-                                                            nav_terms = ['see all', 'view all', 'show more', 'load more', 'click here']
-                                                            if not any(term in minimal_clean.lower() for term in nav_terms):
-                                                                if (',' in minimal_clean or 
-                                                                    any(country in minimal_clean.lower() for country in country_indicators)):
-                                                                    company_data['locations'].append(minimal_clean)
-                                                                    print(f"Added location via minimal cleanup: {minimal_clean}")
-                                            
-                                            if len(company_data['locations']) >= 5:  # Limit to avoid too many results
-                                                break
-                                        
-                            except Exception as e:
-                                continue
-                                
-                        if company_data['locations']:
-                            print(f"Aggressive search found {len(company_data['locations'])} locations")
-                            
-                    except Exception as e:
-                        print(f"Error in aggressive location search: {e}")
-                    
-                    # Method 2: Search in page source for location patterns
-                    if not company_data['locations']:
-                        print("Trying HTML source analysis for locations...")
-                        try:
-                            page_source = await page.content()
-                            
-                            # Look for common location patterns in HTML
-                            location_patterns = [
-                                r'([A-Za-z\s]+,\s*[A-Za-z\s]*,\s*(?:US|USA|UK|CA|AU|PK|IN|CN|SG|AE|UAE|DE|FR))',
-                                r'([A-Za-z\s]+,\s*(?:California|New York|Texas|Florida|Ontario|London|Paris|Dubai|Singapore|Mumbai|Beijing))',
-                                r'([A-Za-z\s]+,\s*[A-Z]{2}\s*\d{5})',  # US zip code format
-                                r'([A-Za-z\s]+,\s*[A-Z]\d[A-Z]\s*\d[A-Z]\d)',  # Canadian postal code
-                                r'(\d+\s+[A-Za-z\s]+(?:Street|St|Road|Rd|Avenue|Ave|Boulevard|Blvd))',  # Street addresses
-                            ]
-                            
-                            for pattern in location_patterns:
-                                matches = re.findall(pattern, page_source, re.IGNORECASE)
-                                for match in matches:
-                                    if isinstance(match, str) and len(match.strip()) > 5:
-                                        potential_location = match.strip()
-                                        # Clean up HTML entities and tags
-                                        potential_location = re.sub(r'&[^;]+;', ' ', potential_location)
-                                        potential_location = re.sub(r'<[^>]+>', ' ', potential_location)
-                                        potential_location = re.sub(r'\s+', ' ', potential_location).strip()
-                                        
-                                        if potential_location not in company_data['locations']:
-                                            company_data['locations'].append(potential_location)
-                                            print(f"Added location from HTML analysis: {potential_location}")
-                                        
-                                        if len(company_data['locations']) >= 3:  # Limit results
-                                            break
-                                            
-                                if company_data['locations']:
-                                    break
-                                    
-                        except Exception as e:
-                                print(f"Error in HTML source analysis: {e}")
                 
-                # Final fallback - if no locations found anywhere, extract from headquarters
                 if not company_data['locations'] and company_data.get('headquarters'):
                     print("No locations found, using headquarters as fallback...")
                     cleaned_hq = clean_location_data(company_data['headquarters'])
